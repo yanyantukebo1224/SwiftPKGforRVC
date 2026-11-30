@@ -32,7 +32,9 @@ public struct RVCSpeakerFeatureAdapter: Codable, Sendable, Equatable {
     @discardableResult
     public mutating func trainStep(input: RVCTensor, target: RVCTensor, learningRate: Float) throws -> Float {
         guard input.shape == target.shape, input.shape.last == featureDimension,
-              learningRate.isFinite, learningRate > 0 else {
+              learningRate.isFinite, learningRate > 0,
+              input.values.allSatisfy({ $0.isFinite }),
+              target.values.allSatisfy({ $0.isFinite }) else {
             throw RVCError.invalidConfiguration("Feature pair shape or learning rate is invalid.")
         }
 
