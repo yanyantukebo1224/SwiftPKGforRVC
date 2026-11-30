@@ -1,0 +1,46 @@
+name: Build ONNX Runtime iOS training framework
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-training-runtime:
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          brew install cmake ninja
+          python3 -m pip install --upgrade pip
+          python3 -m pip install numpy packaging onnx flatbuffers pyyaml setuptools wheel
+
+      - name: Clone ONNX Runtime source
+        run: |
+          git clone --recursive --depth 1 --shallow-submodules --branch v1.24.2 \
+            https://github.com/microsoft/onnxruntime.git .work/onnxruntime
+
+      - name: Build training-enabled iOS framework and Objective-C pods
+        working-directory: .work/onnxruntime
+        run: |
+          python3 tools/ci_build/github/apple/build_and_assemble_apple_pods.py \
+            --build-settings-file "$GITHUB_WORKSPACE/Tools/onnxruntime-ios-training-settings.json" \
+            --build-dir "$GITHUB_WORKSPACE/.work/onnxruntime/build/apple_training" \
+            --staging-dir "$GITHUB_WORKSPACE/dist/onnxruntime-training-pods" \
+            --pod-version "1.24.2"
+
+      - name: Verify produced pod archives
+        run: |
+          find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*.zip' -print
+          test -n "$(find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*.zip' -print -quit)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnxruntime-ios-training-objc-1.24.2
+          path: dist/onnxruntime-training-pods/*.zip
+          if-no-files-found: error
+          retention-days: 30
