@@ -67,6 +67,10 @@ After that workflow succeeds, refresh the Swift package in Swift Playgrounds. Be
 
 iPadOS 17 or later is required. Apple Silicon is recommended.
 
+## Detailed inference and training usage
+
+See [RVC v2 inference and on-device adaptation](Docs/RVC_V2_INFERENCE.md) for Swift examples covering model loading, offline conversion, dataset preparation, training, retrieval-index generation, and importing an existing v2 F0 checkpoint.
+
 ## Audio and inference notes
 
 HuBERT input is 16 kHz mono. Its v2 768-dimensional output is linearly upsampled 2x to match RVC's 100 Hz pitch frames. RMVPE is exported with the official 16 kHz / 1024 FFT / 160 hop frontend and local-average-cents decoder. The RVC spectrogram export matches the training configuration's FFT and hop size.
