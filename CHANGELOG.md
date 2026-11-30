@@ -3,6 +3,7 @@
 ## [0.1.0-alpha.8] - Unreleased
 
 ### Added
+- Importer for conventional RVC v2 F0 .pth checkpoints, exporting a selected speaker into the RVCKit ONNX inference bundle.
 - Compact Float16 RVC v2 retrieval index with bounded 8,192-vector reservoir sampling.
 - Exact top-8 nearest-neighbor search and inverse-distance-squared blending at configurable index rate.
 - Automatic optional retrieval-index loading from an RVC v2 model bundle.
@@ -25,7 +26,7 @@
 ### Limitations
 - Full official RVC GAN training and retrieval-index search/blending are not implemented.
 - Real-time microphone-to-output streaming is not implemented.
-- Standard arbitrary .pth import/export is not implemented.
+- Arbitrary v1/non-F0 .pth import and exporting adapted parameters back to a standard .pth are not implemented.
 - The ONNX Runtime SwiftPM binary targets become available only after the manual runtime workflow completes successfully.
 
 ## [0.1.0-alpha.6] - Unreleased
