@@ -160,6 +160,10 @@ def main():
         additional_output_names=["speaker_embedding"],
     )
 
+    # Match the upstream inference path: fold weight-normalization parameters before export.
+    generator.remove_weight_norm()
+    infer_graph = InferenceGraph(generator).eval()
+
     infer_path = args.output / "rvc_v2_inference.onnx"
     torch.onnx.export(
         infer_graph,
@@ -169,6 +173,14 @@ def main():
         input_names=["phone", "phone_lengths", "pitch", "pitchf",
                      "speaker_embedding", "latent_noise"],
         output_names=["waveform"],
+        dynamic_axes={
+            "phone": {1: "frames"},
+            "phone_lengths": {0: "batch"},
+            "pitch": {1: "frames"},
+            "pitchf": {1: "frames"},
+            "latent_noise": {2: "frames"},
+            "waveform": {2: "audio_samples"},
+        },
         opset_version=17,
         export_params=True,
         do_constant_folding=True,
@@ -182,6 +194,8 @@ def main():
         "hop_length": hop,
         "feature_dimension": feature_dim,
         "speaker_embedding_dimension": speaker_dim,
+        "latent_channels": int(model_cfg["inter_channels"]),
+        "spectrogram_channels": spec_channels,
         "segment_samples": args.segment_samples,
         "segment_frames": frames,
         "trainable_parameters": speaker_dim,
