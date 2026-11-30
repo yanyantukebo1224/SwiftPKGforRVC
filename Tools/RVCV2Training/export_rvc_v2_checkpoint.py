@@ -119,7 +119,14 @@ def main() -> None:
         do_constant_folding=True,
     )
     graph = onnx.load(str(model_path))
+    from onnxconverter_common import float16
+    graph = float16.convert_float_to_float16(
+        graph,
+        keep_io_types=True,
+        disable_shape_infer=False,
+    )
     onnx.checker.check_model(graph)
+    onnx.save(graph, str(model_path))
     embedding.detach().cpu().numpy().astype("<f4").tofile(args.output / "speaker_embedding_initial.f32")
 
     metadata = {
@@ -135,6 +142,7 @@ def main() -> None:
         "segment_samples": segment_samples,
         "segment_frames": frames,
         "inference_model": "rvc_v2_inference.onnx",
+        "inference_precision": "fp16-weights-fp32-io",
         "speaker_embedding_initial": "speaker_embedding_initial.f32",
         "feature_models": feature_models,
         "source_checkpoint": args.checkpoint.name,
