@@ -95,7 +95,9 @@ public struct RVCV2TrainingBundle: Sendable {
         let training = ort.appendingPathComponent("training_model.onnx")
         let evaluation = ort.appendingPathComponent("eval_model.onnx")
         let optimizer = ort.appendingPathComponent("optimizer_model.onnx")
-        let checkpoint = ort.appendingPathComponent("checkpoint", isDirectory: true)
+        let defaultCheckpoint = ort.appendingPathComponent("checkpoint", isDirectory: true)
+        let latestCheckpoint = directory.appendingPathComponent("checkpoint_latest", isDirectory: true)
+        let checkpoint = fm.fileExists(atPath: latestCheckpoint.path) ? latestCheckpoint : defaultCheckpoint
         let inference = directory.appendingPathComponent("rvc_v2_inference.onnx")
         let metadata = directory.appendingPathComponent("bundle.json")
         guard fm.fileExists(atPath: training.path),
@@ -172,11 +174,11 @@ public actor RVCV2OnDeviceTrainer {
         guard loss.isFinite else {
             throw RVCError.unsupportedModel("Training loss became non-finite.")
         }
+        try session.optimizerStep()
+        try session.lazyResetGrad()
         if schedulerEnabled {
             try session.schedulerStep()
         }
-        try session.optimizerStep()
-        try session.lazyResetGrad()
         completedSteps += 1
         return loss
     }
