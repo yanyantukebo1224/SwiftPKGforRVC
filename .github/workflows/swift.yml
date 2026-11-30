@@ -17,19 +17,6 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare public ONNX Runtime SPM dependency mirror
-        run: |
-          set -euo pipefail
-          curl -fL --retry 3 https://codeload.github.com/microsoft/onnxruntime-swift-package-manager/tar.gz/refs/heads/main -o /tmp/ort-spm.tar.gz
-          mkdir -p /tmp/ort-spm
-          tar -xzf /tmp/ort-spm.tar.gz --strip-components=1 -C /tmp/ort-spm
-          git -C /tmp/ort-spm init
-          git -C /tmp/ort-spm config user.name "SwiftPKGforRVC CI"
-          git -C /tmp/ort-spm config user.email "ci@users.noreply.github.com"
-          git -C /tmp/ort-spm add .
-          git -C /tmp/ort-spm commit -m "Mirror ONNX Runtime Swift Package Manager 1.24.2"
-          git -C /tmp/ort-spm tag 1.24.2
-          swift package config set-mirror --original-url https://github.com/microsoft/onnxruntime-swift-package-manager --mirror-url file:///tmp/ort-spm
       - name: Show toolchain
         run: swift --version
       - name: Validate Python exporter syntax
