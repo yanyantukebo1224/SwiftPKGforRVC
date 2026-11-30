@@ -23,10 +23,15 @@ jobs:
           python3 -m pip install --upgrade pip
           python3 -m pip install numpy packaging onnx flatbuffers pyyaml setuptools wheel
 
-      - name: Clone ONNX Runtime source
-        run: |
-          git clone --recursive --depth 1 --shallow-submodules --branch v1.24.2 \
-            https://github.com/microsoft/onnxruntime.git .work/onnxruntime
+      - name: Checkout ONNX Runtime source
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/onnxruntime
+          ref: v1.24.2
+          path: .work/onnxruntime
+          fetch-depth: 1
+          submodules: recursive
+          persist-credentials: false
 
       - name: Build training-enabled iOS framework and Objective-C pods
         working-directory: .work/onnxruntime
