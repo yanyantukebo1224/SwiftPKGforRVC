@@ -25,7 +25,6 @@ def parse_args():
     p.add_argument("--output", required=True, type=Path)
     p.add_argument("--segment-samples", type=int, default=12800)
     p.add_argument("--seed", type=int, default=1234)
-    p.add_argument("--learning-rate", type=float, default=2e-4)
     p.add_argument("--kl-weight", type=float, default=1.0)
     return p.parse_args()
 
