@@ -8,7 +8,7 @@
       "--use_xcode",
       "--build_apple_framework",
       "--skip_tests",
-      "--enable_training",
+      "--enable_training_apis",
       "--use_coreml",
       "--cmake_extra_defines=onnxruntime_BUILD_UNIT_TESTS=OFF"
     ],
