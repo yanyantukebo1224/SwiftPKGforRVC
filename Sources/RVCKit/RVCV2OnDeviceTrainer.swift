@@ -126,6 +126,7 @@ public actor RVCV2OnDeviceTrainer {
     private let checkpoint: ORTCheckpoint
     private let session: ORTTrainingSession
     private var completedSteps = 0
+    private var schedulerEnabled = false
 
     public init(bundle: RVCV2TrainingBundle) throws {
         self.bundle = bundle
@@ -164,25 +165,41 @@ public actor RVCV2OnDeviceTrainer {
         guard loss.isFinite else {
             throw RVCError.unsupportedModel("Training loss became non-finite.")
         }
+        if schedulerEnabled {
+            try session.schedulerStep()
+        }
         try session.optimizerStep()
         try session.lazyResetGrad()
         completedSteps += 1
         return loss
     }
 
+    /// Streams windows from disk through batchProvider; no full dataset is held in RAM.
     public func train(
-        batches: [RVCV2TrainingBatch],
+        sampleCount: Int,
         epochs: Int,
+        learningRate: Float = 2e-4,
         checkpointEvery: Int = 50,
+        batchProvider: @Sendable (Int) throws -> RVCV2TrainingBatch,
         progress: @Sendable (Int, Int, Float) -> Void = { _, _, _ in }
     ) throws {
-        guard !batches.isEmpty, epochs > 0, checkpointEvery > 0 else {
-            throw RVCError.invalidConfiguration("Training requires batches, positive epochs, and a positive checkpoint interval.")
+        guard sampleCount > 0, epochs > 0, checkpointEvery > 0,
+              learningRate.isFinite, learningRate > 0 else {
+            throw RVCError.invalidConfiguration("Training requires samples, positive epochs, checkpoint interval, and learning rate.")
         }
-        let total = batches.count * epochs
+        let total = sampleCount * epochs
+        let warmup = min(max(1, total / 20), max(1, total - 1))
+        try session.registerLinearLRScheduler(
+            withWarmupStepCount: Int64(warmup),
+            totalStepCount: Int64(total),
+            initialLr: learningRate
+        )
+        schedulerEnabled = true
+
         var step = 0
         for _ in 0..<epochs {
-            for batch in batches {
+            for index in (0..<sampleCount).shuffled() {
+                let batch = try batchProvider(index)
                 let loss = try trainStep(batch)
                 step += 1
                 progress(step, total, loss)
