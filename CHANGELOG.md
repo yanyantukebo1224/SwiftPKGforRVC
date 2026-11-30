@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-alpha.4] - Unreleased
+
+### Added
+- Experimental per-channel speaker-feature adapter with pure Swift SGD updates.
+- JSON checkpoint save/load for the trainable adapter.
+- Unit tests verifying that training reduces feature reconstruction error.
+
+
 All notable changes to SwiftPKGforRVC are documented here.
 
 ## [0.1.0-alpha.3] - Unreleased
