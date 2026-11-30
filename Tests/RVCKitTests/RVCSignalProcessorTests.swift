@@ -8,6 +8,23 @@ final class RVCSignalProcessorTests: XCTestCase {
         XCTAssertEqual(output.count, 240)
     }
 
+    func testBandLimitedResamplingPreservesPassbandAndSuppressesAliasing() throws {
+        let inputRate = 48_000
+        let duration = 0.1
+        let passband = (0..<Int(Double(inputRate) * duration)).map { index in
+            sin(2 * Float.pi * 1_000 * Float(index) / Float(inputRate))
+        }
+        let stopband = (0..<Int(Double(inputRate) * duration)).map { index in
+            sin(2 * Float.pi * 12_000 * Float(index) / Float(inputRate))
+        }
+        let passOutput = try RVCSignalProcessor.resample(passband, from: inputRate, to: 16_000)
+        let stopOutput = try RVCSignalProcessor.resample(stopband, from: inputRate, to: 16_000)
+        let passRMS = sqrt(passOutput.reduce(0.0) { $0 + Double($1 * $1) } / Double(passOutput.count))
+        let stopRMS = sqrt(stopOutput.reduce(0.0) { $0 + Double($1 * $1) } / Double(stopOutput.count))
+        XCTAssertGreaterThan(passRMS, 0.6)
+        XCTAssertLessThan(stopRMS, 0.08)
+    }
+
     func testNormalizeRemovesDCOffset() throws {
         let output = try RVCSignalProcessor.normalize([2, 2, 2])
         XCTAssertTrue(output.allSatisfy { abs($0) < 1e-6 })
