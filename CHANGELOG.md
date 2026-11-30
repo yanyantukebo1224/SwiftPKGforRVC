@@ -2,6 +2,24 @@
 
 All notable changes to SwiftPKGforRVC are documented here.
 
+## [0.1.0-alpha.3] - Unreleased
+
+### Added
+- Audio resampling, normalization, and overlapping frame extraction.
+- Baseline YIN fundamental-frequency estimator.
+- Content encoder and generator stage contracts.
+- iOS microphone capture adapter and bounded realtime FIFO.
+- On-device training configuration, dataset-example metadata, backend protocol, progress reporting, and checkpoint API.
+- iPad training architecture and runtime limitations documentation.
+- Signal processing, F0, and realtime buffer tests.
+
+### Not yet implemented
+- Concrete ONNX Runtime iOS adapter and packaged runtime.
+- HuBERT-compatible feature model and production F0 model such as RMVPE.
+- RVC generator graph mapping and full waveform conversion.
+- Realtime inference worker and audio output scheduler.
+- Concrete on-device optimizer/training backend and full RVC GAN training.
+
 ## [0.1.0-alpha.2] - Unreleased
 
 ### Added
@@ -9,11 +27,6 @@ All notable changes to SwiftPKGforRVC are documented here.
 - Runtime-independent inference session facade with declared input/output checks.
 - Audio chunk finite-sample validation and peak-level utility.
 - Tests for invalid configuration, metadata, and audio values.
-
-### Not yet implemented
-- ONNX Runtime adapter and bundled iOS framework.
-- RVC content encoder, F0 estimator, retrieval, and complete conversion orchestration.
-- On-device model training and real-time microphone engine.
 
 ## [0.1.0-alpha.1] - Unreleased
 
