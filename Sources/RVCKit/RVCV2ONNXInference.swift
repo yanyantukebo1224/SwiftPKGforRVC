@@ -130,8 +130,9 @@ public actor RVCV2ONNXInferenceSession {
         let options = try ORTSessionOptions()
         try options.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try options.appendCoreMLExecutionProvider(
-                withOptionsV2: ["MLComputeUnits": "CPUAndNeuralEngine"]
+            try options.appendExecutionProvider(
+                "CoreML",
+                providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
         }
         self.session = try ORTSession(
@@ -263,8 +264,9 @@ public actor RVCV2HubertONNXEncoder: RVCContentEncoding {
         let options = try ORTSessionOptions()
         try options.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try options.appendCoreMLExecutionProvider(
-                withOptionsV2: ["MLComputeUnits": "CPUAndNeuralEngine"]
+            try options.appendExecutionProvider(
+                "CoreML",
+                providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
         }
         self.session = try ORTSession(env: environment, modelPath: modelURL.path, sessionOptions: options)
@@ -325,15 +327,17 @@ public actor RVCV2RMVPEONNXPitchEstimator: RVCV2PitchTrackEstimating {
         let melOptions = try ORTSessionOptions()
         try melOptions.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try melOptions.appendCoreMLExecutionProvider(
-                withOptionsV2: ["MLComputeUnits": "CPUAndNeuralEngine"]
+            try melOptions.appendExecutionProvider(
+                "CoreML",
+                providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
         }
         let networkOptions = try ORTSessionOptions()
         try networkOptions.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try networkOptions.appendCoreMLExecutionProvider(
-                withOptionsV2: ["MLComputeUnits": "CPUAndNeuralEngine"]
+            try networkOptions.appendExecutionProvider(
+                "CoreML",
+                providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
         }
         self.melSession = try ORTSession(env: environment, modelPath: melModelURL.path, sessionOptions: melOptions)
