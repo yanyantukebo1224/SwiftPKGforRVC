@@ -61,16 +61,17 @@ public enum RVCV2FeatureAlignment {
         let outputFrames = inputFrames * 2
         var output = Array(repeating: Float.zero, count: outputFrames * dimensions)
 
+        // The upstream RVC pipeline calls torch.nn.functional.interpolate
+        // without a mode argument; PyTorch therefore uses nearest-neighbor.
+        // Every 50 Hz HuBERT frame is repeated twice for the 100 Hz generator.
         for frame in 0..<outputFrames {
-            let position = max(0, (Double(frame) + 0.5) / 2.0 - 0.5)
-            let left = min(Int(position), inputFrames - 1)
-            let right = min(left + 1, inputFrames - 1)
-            let fraction = Float(position - Double(left))
-            for channel in 0..<dimensions {
-                let a = features.values[left * dimensions + channel]
-                let b = features.values[right * dimensions + channel]
-                output[frame * dimensions + channel] = a + (b - a) * fraction
-            }
+            let sourceFrame = frame / 2
+            let sourceStart = sourceFrame * dimensions
+            let destinationStart = frame * dimensions
+            output.replaceSubrange(
+                destinationStart..<(destinationStart + dimensions),
+                with: features.values[sourceStart..<(sourceStart + dimensions)]
+            )
         }
         return try RVCTensor(shape: [1, outputFrames, dimensions], values: output)
     }
