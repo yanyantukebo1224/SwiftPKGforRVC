@@ -17,6 +17,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Remove checkout credentials before resolving public SPM dependencies
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          git config --global --unset-all http.https://github.com/.extraheader || true
       - name: Show toolchain
         run: swift --version
       - name: Validate Python exporter syntax
