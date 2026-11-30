@@ -127,7 +127,7 @@ public final class RVCV2TrainingDatasetWriter {
 }
 
 /// Memory-mapped reader. Only the selected window is expanded back to Float32.
-public struct RVCV2TrainingDataset {
+public struct RVCV2TrainingDataset: Sendable {
     private let mappedData: Data
     private let manifest: RVCV2DatasetManifest
     private let recordByteCount: Int
