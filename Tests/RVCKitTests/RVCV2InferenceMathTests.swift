@@ -10,7 +10,7 @@ final class RVCV2InferenceMathTests: XCTestCase {
         XCTAssertEqual(output.shape, [1, 4, 768])
         XCTAssertEqual(output.values[0], input.values[0], accuracy: 0.0001)
         XCTAssertEqual(output.values[3 * 768], input.values[768], accuracy: 0.0001)
-        XCTAssertEqual(output.values[1], input.values[0] * 0.75 + input.values[768] * 0.25, accuracy: 0.0001)
+        XCTAssertEqual(output.values[768], input.values[0] * 0.75 + input.values[768] * 0.25, accuracy: 0.0001)
     }
 
     func testRVCV2PitchUsesOfficialMelCoarseBinsAndPitchShift() throws {
