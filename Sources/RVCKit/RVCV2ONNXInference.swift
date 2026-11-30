@@ -740,6 +740,7 @@ public struct RVCV2ModelBundle: Sendable {
     public let rmvpeNetworkModelURL: URL
     public let spectrogramModelURL: URL
     public let speakerEmbeddingURL: URL
+    public let retrievalIndexURL: URL?
 
     public init(directory: URL, preferTrainedSpeaker: Bool = true) throws {
         guard directory.isFileURL else {
@@ -790,6 +791,8 @@ public struct RVCV2ModelBundle: Sendable {
         self.rmvpeNetworkModelURL = rmvpeNetwork
         self.spectrogramModelURL = spectrogram
         self.speakerEmbeddingURL = embedding
+        let indexURL = directory.appendingPathComponent("retrieval_index.rvcidx")
+        self.retrievalIndexURL = FileManager.default.fileExists(atPath: indexURL.path) ? indexURL : nil
     }
 
     public func loadSpeakerEmbedding() throws -> [Float] {
@@ -809,7 +812,10 @@ public struct RVCV2ModelBundle: Sendable {
         }
     }
 
-    public func makeConversionPipeline(useCoreMLGenerator: Bool = true) throws -> RVCV2ConversionPipeline {
+    public func makeConversionPipeline(
+        useCoreMLGenerator: Bool = true,
+        indexRate: Float = 0.75
+    ) throws -> RVCV2ConversionPipeline {
         let content = try RVCV2HubertONNXEncoder(modelURL: hubertModelURL, useCoreML: false)
         let pitch = try RVCV2RMVPEONNXPitchEstimator(
             melModelURL: rmvpeMelModelURL,
@@ -824,11 +830,14 @@ public struct RVCV2ModelBundle: Sendable {
             speakerEmbeddingDimension: speakerEmbeddingDimension,
             useCoreML: useCoreMLGenerator
         )
+        let retrievalIndex = try retrievalIndexURL.map { try RVCV2RetrievalIndex(url: $0) }
         return RVCV2ConversionPipeline(
             contentEncoder: content,
             pitchTrackEstimator: pitch,
             generator: generator,
-            speakerEmbedding: try loadSpeakerEmbedding()
+            speakerEmbedding: try loadSpeakerEmbedding(),
+            retrievalIndex: retrievalIndex,
+            indexRate: retrievalIndex == nil ? 0 : indexRate
         )
     }
 
@@ -863,29 +872,39 @@ public struct RVCV2ConversionPipeline: Sendable {
     public let pitchTrackEstimator: any RVCV2PitchTrackEstimating
     public let generator: RVCV2ONNXInferenceSession
     public let speakerEmbedding: [Float]
+    public let retrievalIndex: RVCV2RetrievalIndex?
+    public let indexRate: Float
 
     public init(
         contentEncoder: any RVCContentEncoding,
         pitchEstimator: any RVCF0Estimating = RVCYINF0Estimator(),
         generator: RVCV2ONNXInferenceSession,
-        speakerEmbedding: [Float]
+        speakerEmbedding: [Float],
+        retrievalIndex: RVCV2RetrievalIndex? = nil,
+        indexRate: Float = 0
     ) {
         self.contentEncoder = contentEncoder
         self.pitchTrackEstimator = RVCV2YINPitchTrackEstimator(estimator: pitchEstimator)
         self.generator = generator
         self.speakerEmbedding = speakerEmbedding
+        self.retrievalIndex = retrievalIndex
+        self.indexRate = indexRate
     }
 
     public init(
         contentEncoder: any RVCContentEncoding,
         pitchTrackEstimator: any RVCV2PitchTrackEstimating,
         generator: RVCV2ONNXInferenceSession,
-        speakerEmbedding: [Float]
+        speakerEmbedding: [Float],
+        retrievalIndex: RVCV2RetrievalIndex? = nil,
+        indexRate: Float = 0
     ) {
         self.contentEncoder = contentEncoder
         self.pitchTrackEstimator = pitchTrackEstimator
         self.generator = generator
         self.speakerEmbedding = speakerEmbedding
+        self.retrievalIndex = retrievalIndex
+        self.indexRate = indexRate
     }
 
     public func convert(
@@ -907,8 +926,14 @@ public struct RVCV2ConversionPipeline: Sendable {
             frequencies.append(contentsOf: repeatElement(0, count: frameCount - frequencies.count))
         }
         let pitch = try RVCV2PitchTrack(frequencies: frequencies, semitoneShift: semitoneShift)
+        let alignedContent: RVCTensor
+        if let retrievalIndex, indexRate > 0 {
+            alignedContent = try retrievalIndex.blend(content, indexRate: indexRate)
+        } else {
+            alignedContent = content
+        }
         return try await generator.convert(
-            content: content,
+            content: alignedContent,
             pitch: pitch,
             speakerEmbedding: speakerEmbedding,
             randomSeed: randomSeed
