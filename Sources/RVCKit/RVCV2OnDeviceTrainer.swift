@@ -118,6 +118,10 @@ public struct RVCV2TrainingBundle: Sendable {
 #if canImport(onnxruntime_training_objc)
 import onnxruntime_training_objc
 
+public enum RVCV2TrainingRuntimeAvailability {
+    public static let isAvailable = true
+}
+
 /// Real ONNX Runtime Training backend for the RVC v2 speaker-adaptation graph.
 /// It trains only the 256-D speaker vector; the pretrained RVC generator is frozen.
 public actor RVCV2OnDeviceTrainer {
