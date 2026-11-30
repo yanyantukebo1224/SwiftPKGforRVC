@@ -71,7 +71,7 @@ jobs:
           SAMPLE_RATE: ${{ inputs.sample_rate }}
         run: |
           if [ "$SAMPLE_RATE" = "40000" ]; then
-            CONFIG=".work/RVC/configs/v1/40k.json"
+            CONFIG=".work/RVC/configs/v2/40k.json"
             SEGMENT="12800"
           else
             CONFIG=".work/RVC/configs/v2/48k.json"
