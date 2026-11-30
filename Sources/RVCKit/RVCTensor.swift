@@ -11,12 +11,16 @@ public struct RVCTensor: Sendable, Equatable {
             throw RVCError.invalidConfiguration("Tensor dimensions must all be positive.")
         }
 
-        let elementCount = shape.reduce(1) { partial, dimension in
-            let (result, overflow) = partial.multipliedReportingOverflow(by: dimension)
-            return overflow ? -1 : result
+        var elementCount = 1
+        for dimension in shape {
+            let (nextCount, overflow) = elementCount.multipliedReportingOverflow(by: dimension)
+            guard !overflow else {
+                throw RVCError.invalidConfiguration("Tensor element count overflowed.")
+            }
+            elementCount = nextCount
         }
 
-        guard elementCount >= 0, elementCount == values.count else {
+        guard elementCount == values.count else {
             throw RVCError.invalidConfiguration(
                 "Tensor shape does not match the number of values."
             )
