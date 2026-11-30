@@ -188,7 +188,7 @@ public actor RVCV2OnDeviceTrainer {
             throw RVCError.invalidConfiguration("Training requires samples, positive epochs, checkpoint interval, and learning rate.")
         }
         let total = sampleCount * epochs
-        let warmup = min(max(1, total / 20), max(1, total - 1))
+        let warmup = max(0, total / 20)
         try session.registerLinearLRScheduler(
             withWarmupStepCount: Int64(warmup),
             totalStepCount: Int64(total),
@@ -215,6 +215,9 @@ public actor RVCV2OnDeviceTrainer {
         let destination = bundle.root.appendingPathComponent("checkpoint_latest", isDirectory: true)
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            try FileManager.default.removeItem(at: destination)
+        }
         try checkpoint.save(toPath: destination.path, withOptimizerState: true)
     }
 
