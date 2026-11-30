@@ -1,6 +1,6 @@
 # SwiftPKGforRVC
 
-**Version:** 0.1.0-alpha.11  
+**Version:** 0.1.0-alpha.12  
 **Status:** Early development — API and bundle format may change.
 
 An iPad-first Swift package for offline RVC v2 inference and lightweight on-device speaker adaptation.
@@ -39,10 +39,10 @@ The workflow publishes two artifacts:
 - rvc-v2-inference-<sample_rate>: inference-only files, without optimizer/checkpoint data.
 - rvc-v2-training-<sample_rate>: the full inference bundle plus ONNX Runtime training graphs, optimizer, and checkpoint.
 
-The generator weights are converted to FP16 while model inputs/outputs remain FP32. HuBERT is dynamically quantized to INT8. The compact inference artifact therefore avoids carrying the optimizer/checkpoint state used only for training.
+The exporter converts generator weights to FP16 while preserving FP32 inputs/outputs when supported, and records a safe FP32 fallback if conversion is unsupported. HuBERT is dynamically quantized to INT8. The compact inference artifact avoids carrying optimizer/checkpoint state used only for training.
 
 The full training bundle contains:
-- rvc_v2_inference.onnx (FP16 weights, FP32 I/O)
+- rvc_v2_inference.onnx (FP16 weights with FP32 I/O when conversion is supported; otherwise FP32)
 - hubert_v2_int8.onnx
 - rmvpe_mel.onnx
 - rmvpe_e2e.onnx
