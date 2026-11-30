@@ -186,6 +186,18 @@ def main():
         do_constant_folding=True,
     )
 
+    # Keep the model's external tensor interface FP32 while storing the large
+    # convolution and projection weights as FP16 for iPad/CoreML deployment.
+    from onnxconverter_common import float16
+    inference_graph = onnx.load(str(infer_path))
+    inference_graph = float16.convert_float_to_float16(
+        inference_graph,
+        keep_io_types=True,
+        disable_shape_infer=False,
+    )
+    onnx.checker.check_model(inference_graph)
+    onnx.save(inference_graph, str(infer_path))
+
     initial_embedding.detach().cpu().numpy().astype("<f4").tofile(
         args.output / "speaker_embedding_initial.f32"
     )
@@ -205,6 +217,7 @@ def main():
         "trainable_parameter_name": trainable[0],
         "objective": "waveform_l1 + official_rvc_kl",
         "inference_model": "rvc_v2_inference.onnx",
+        "inference_precision": "fp16-weights-fp32-io",
         "speaker_embedding_initial": "speaker_embedding_initial.f32",
         "feature_models": {
             "hubert": "hubert_v2_int8.onnx",
