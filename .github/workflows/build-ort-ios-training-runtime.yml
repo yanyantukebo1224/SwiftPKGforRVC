@@ -37,6 +37,14 @@ jobs:
             --staging-dir "$GITHUB_WORKSPACE/dist/onnxruntime-training-pods" \
             --pod-version "1.24.2"
 
+      - name: Archive the assembled CocoaPods frameworks for SwiftPM
+        working-directory: dist/onnxruntime-training-pods
+        run: |
+          test -d onnxruntime-c
+          test -d onnxruntime-objc
+          zip -qr onnxruntime-c-1.24.2.zip onnxruntime-c
+          zip -qr onnxruntime-objc-1.24.2.zip onnxruntime-objc
+
       - name: Verify SwiftPM-compatible training XCFramework archives
         id: archives
         run: |
