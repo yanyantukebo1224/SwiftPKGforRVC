@@ -20,7 +20,7 @@ jobs:
       - name: Prepare public ONNX Runtime SPM dependency mirror
         run: |
           set -euo pipefail
-          curl -fL --retry 3 https://codeload.github.com/microsoft/onnxruntime-swift-package-manager/tar.gz/refs/tags/1.24.2 -o /tmp/ort-spm.tar.gz
+          curl -fL --retry 3 https://codeload.github.com/microsoft/onnxruntime-swift-package-manager/tar.gz/refs/heads/main -o /tmp/ort-spm.tar.gz
           mkdir -p /tmp/ort-spm
           tar -xzf /tmp/ort-spm.tar.gz --strip-components=1 -C /tmp/ort-spm
           git -C /tmp/ort-spm init
