@@ -56,6 +56,8 @@ def main() -> None:
     model.load_state_dict(weight, strict=False)
     del model.enc_q
     model.eval().float()
+    if hasattr(model, "remove_weight_norm"):
+        model.remove_weight_norm()
 
     embedding = model.emb_g.weight[args.speaker_id].detach().float().cpu()
     speaker_dim = int(embedding.numel())
