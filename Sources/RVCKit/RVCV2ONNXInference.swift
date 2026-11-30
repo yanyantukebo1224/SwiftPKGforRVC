@@ -131,7 +131,7 @@ public actor RVCV2ONNXInferenceSession {
         let options = try ORTSessionOptions()
         try options.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try options.appendExecutionProvider(
+            try? options.appendExecutionProvider(
                 "CoreML",
                 providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
@@ -265,7 +265,7 @@ public actor RVCV2HubertONNXEncoder: RVCContentEncoding {
         let options = try ORTSessionOptions()
         try options.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try options.appendExecutionProvider(
+            try? options.appendExecutionProvider(
                 "CoreML",
                 providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
@@ -328,7 +328,7 @@ public actor RVCV2RMVPEONNXPitchEstimator: RVCV2PitchTrackEstimating {
         let melOptions = try ORTSessionOptions()
         try melOptions.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try melOptions.appendExecutionProvider(
+            try? melOptions.appendExecutionProvider(
                 "CoreML",
                 providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
@@ -336,7 +336,7 @@ public actor RVCV2RMVPEONNXPitchEstimator: RVCV2PitchTrackEstimating {
         let networkOptions = try ORTSessionOptions()
         try networkOptions.setIntraOpNumThreads(intraOpThreads)
         if useCoreML {
-            try networkOptions.appendExecutionProvider(
+            try? networkOptions.appendExecutionProvider(
                 "CoreML",
                 providerOptions: ["MLComputeUnits": "CPUAndNeuralEngine"]
             )
