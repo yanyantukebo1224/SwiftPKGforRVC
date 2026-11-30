@@ -41,8 +41,8 @@ jobs:
         id: archives
         run: |
           find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*.zip' -print
-          C_ARCHIVE="$(find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*training-c*.zip' -print -quit)"
-          OBJC_ARCHIVE="$(find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*training-objc*.zip' -print -quit)"
+          C_ARCHIVE="$(find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*onnxruntime-c*.zip' -print -quit)"
+          OBJC_ARCHIVE="$(find dist/onnxruntime-training-pods -maxdepth 1 -type f -name '*onnxruntime-objc*.zip' -print -quit)"
           test -n "$C_ARCHIVE"
           test -n "$OBJC_ARCHIVE"
           unzip -Z1 "$C_ARCHIVE" | grep -q '\.xcframework/Info.plist$'
