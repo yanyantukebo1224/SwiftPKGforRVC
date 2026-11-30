@@ -120,13 +120,18 @@ def main() -> None:
     )
     graph = onnx.load(str(model_path))
     from onnxconverter_common import float16
-    graph = float16.convert_float_to_float16(
-        graph,
-        keep_io_types=True,
-        disable_shape_infer=False,
-    )
-    onnx.checker.check_model(graph)
-    onnx.save(graph, str(model_path))
+    inference_precision = "fp32-fallback"
+    try:
+        compact_graph = float16.convert_float_to_float16(
+            graph,
+            keep_io_types=True,
+            disable_shape_infer=True,
+        )
+        onnx.checker.check_model(compact_graph)
+        onnx.save(compact_graph, str(model_path))
+        inference_precision = "fp16-weights-fp32-io"
+    except Exception as error:
+        print(f"FP16 conversion unavailable; keeping FP32 generator: {error}")
     embedding.detach().cpu().numpy().astype("<f4").tofile(args.output / "speaker_embedding_initial.f32")
 
     metadata = {
@@ -142,7 +147,7 @@ def main() -> None:
         "segment_samples": segment_samples,
         "segment_frames": frames,
         "inference_model": "rvc_v2_inference.onnx",
-        "inference_precision": "fp16-weights-fp32-io",
+        "inference_precision": inference_precision,
         "speaker_embedding_initial": "speaker_embedding_initial.f32",
         "feature_models": feature_models,
         "source_checkpoint": args.checkpoint.name,
