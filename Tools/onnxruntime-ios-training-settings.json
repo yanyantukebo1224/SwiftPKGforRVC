@@ -8,7 +8,8 @@
       "--use_xcode",
       "--build_apple_framework",
       "--skip_tests",
-      "--enable_training_apis",
+      "--enable_training",
+      "--use_coreml",
       "--cmake_extra_defines=onnxruntime_BUILD_UNIT_TESTS=OFF"
     ],
     "iphoneos": [
