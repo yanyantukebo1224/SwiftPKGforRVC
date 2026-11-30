@@ -29,7 +29,7 @@ This is **not the full official RVC GAN trainer**. The lightweight training mode
 
 The complete inference pipeline is batch/offline conversion. An optional compact retrieval index is supported: it stores up to 8,192 768-D vectors as Float16 and applies RVC's top-8 inverse-distance feature blend. Real-time microphone-to-speaker streaming, output scheduling, and underrun handling are not implemented yet.
 
-A conventional third-party RVC .pth import/export path is not implemented yet. The current bundle workflow exports a compatible base RVC v2 generator and its initial speaker embedding; on-device training produces a replacement speaker embedding for that graph.
+A conversion utility for conventional RVC v2 F0 .pth checkpoints is included at Tools/RVCV2Training/export_rvc_v2_checkpoint.py. It creates an inference bundle using the feature models from a previously generated RVCKit bundle. This conversion currently runs on a Python-capable desktop/CI environment, not directly inside Swift Playgrounds. Exporting the lightweight adapted embedding back into a standard portable .pth checkpoint is not implemented yet.
 
 ## Build the model bundle
 
@@ -47,6 +47,10 @@ The generated bundle contains:
 - optional retrieval_index.rvcidx, generated from the on-device training dataset
 
 No personal voice recording is uploaded by the workflow. Training data stays on the device when using the Swift sample builder.
+
+## Import an existing RVC v2 model
+
+Use Tools/RVCV2Training/export_rvc_v2_checkpoint.py with an official RVC source checkout, a v2 F0 .pth checkpoint, its matching config JSON, and a generated RVCKit feature bundle. The script exports the selected speaker ID into the same dynamic ONNX generator interface used by the on-device pipeline. Only v2 + F0 checkpoints are accepted.
 
 ## Build and activate the iOS runtime
 
