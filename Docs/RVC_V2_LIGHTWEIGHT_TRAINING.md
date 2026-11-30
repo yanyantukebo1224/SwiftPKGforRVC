@@ -59,6 +59,12 @@ Open the repository's **Actions** tab, select **Build RVC v2 on-device training 
 
 The workflow does not upload or process a user's personal voice recordings.
 
+## Build the iOS training runtime
+
+A second manual workflow, **Build ONNX Runtime iOS training framework**, checks out ONNX Runtime 1.24.2 and builds the iOS arm64 framework with the official training API build flag enabled. It stages the official C and Objective-C training pod archives as a GitHub Actions artifact.
+
+This is a build artifact, not yet a SwiftPM dependency. The next packaging step is to turn the training Objective-C framework into a SwiftPM binary target and link it to RVCKit. The current package therefore still reports the training runtime as unavailable until that is completed.
+
 ## Runtime status and remaining integration
 
 ONNX Runtime has a separate on-device training API. A training-enabled runtime requires a training graph, optimizer graph, checkpoint state, and optionally an evaluation graph. The iOS Objective-C API exposes trainStep, optimizerStep, lazyResetGrad, and checkpoint saving.
