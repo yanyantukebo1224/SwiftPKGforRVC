@@ -2,7 +2,9 @@ import Foundation
 
 /// Stateless audio utilities used before feature extraction and after synthesis.
 public enum RVCSignalProcessor {
-    /// Linear resampling for initial correctness. Replace with a band-limited resampler for production audio.
+    /// Windowed-sinc resampling with an anti-aliasing cutoff for downsampling.
+    /// A Blackman window keeps the filter compact while avoiding linear-interpolation
+    /// high-frequency loss and obvious foldback when converting 44.1/48 kHz to 16 kHz.
     public static func resample(_ samples: [Float], from sourceRate: Int, to targetRate: Int) throws -> [Float] {
         guard !samples.isEmpty, sourceRate > 0, targetRate > 0,
               samples.allSatisfy({ $0.isFinite }) else {
@@ -11,13 +13,38 @@ public enum RVCSignalProcessor {
         if sourceRate == targetRate { return samples }
         let outputCount = max(1, Int((Double(samples.count) * Double(targetRate) / Double(sourceRate)).rounded()))
         if samples.count == 1 { return Array(repeating: samples[0], count: outputCount) }
-        return (0..<outputCount).map { index in
-            let position = Double(index) * Double(sourceRate) / Double(targetRate)
-            let left = min(Int(position), samples.count - 1)
-            let right = min(left + 1, samples.count - 1)
-            let fraction = Float(position - Double(left))
-            return samples[left] + (samples[right] - samples[left]) * fraction
+
+        let cutoff = min(1.0, Double(targetRate) / Double(sourceRate))
+        let radius = min(256, max(16, Int(ceil(16.0 / cutoff))))
+        let pi = Double.pi
+        var output = Array(repeating: Float.zero, count: outputCount)
+
+        for outputIndex in 0..<outputCount {
+            let position = Double(outputIndex) * Double(sourceRate) / Double(targetRate)
+            let center = Int(position)
+            let first = max(0, center - radius)
+            let last = min(samples.count - 1, center + radius)
+            var weightedSample = 0.0
+            var weightSum = 0.0
+
+            if first <= last {
+                for sampleIndex in first...last {
+                    let distance = Double(sampleIndex) - position
+                    let normalizedDistance = abs(distance) / Double(radius)
+                    guard normalizedDistance <= 1 else { continue }
+                    let window = 0.42
+                        + 0.5 * cos(pi * normalizedDistance)
+                        + 0.08 * cos(2 * pi * normalizedDistance)
+                    let argument = pi * cutoff * distance
+                    let sinc = abs(argument) < 1e-12 ? 1.0 : sin(argument) / argument
+                    let weight = cutoff * sinc * window
+                    weightedSample += Double(samples[sampleIndex]) * weight
+                    weightSum += weight
+                }
+            }
+            output[outputIndex] = Float(abs(weightSum) > 1e-12 ? weightedSample / weightSum : 0)
         }
+        return output
     }
 
     /// Removes DC offset and optionally peak-normalizes without changing the waveform's shape.
