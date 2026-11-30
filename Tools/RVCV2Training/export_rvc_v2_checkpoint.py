@@ -84,6 +84,8 @@ def main() -> None:
 
     args.output.mkdir(parents=True, exist_ok=True)
     feature_manifest = json.loads((args.feature_bundle / "bundle.json").read_text())
+    if int(feature_manifest["sample_rate"]) != sample_rate:
+        raise ValueError("Feature bundle sample rate does not match the imported RVC checkpoint.")
     feature_models = feature_manifest["feature_models"]
     for name in [
         feature_models["hubert"],
@@ -118,7 +120,7 @@ def main() -> None:
     )
     graph = onnx.load(str(model_path))
     onnx.checker.check_model(graph)
-    embedding.astype("<f4").numpy().tofile(args.output / "speaker_embedding_initial.f32")
+    embedding.detach().cpu().numpy().astype("<f4").tofile(args.output / "speaker_embedding_initial.f32")
 
     metadata = {
         "format": "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
@@ -140,9 +142,6 @@ def main() -> None:
         "training_mode": "imported_rvc_v2_checkpoint",
     }
     (args.output / "bundle.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    retrieval = args.feature_bundle / "retrieval_index.rvcidx"
-    if retrieval.exists():
-        shutil.copy2(retrieval, args.output / retrieval.name)
     print(json.dumps(metadata, indent=2))
 
 
