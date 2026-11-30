@@ -223,6 +223,13 @@ def main():
     parser.add_argument("--filter-length", type=int, required=True)
     parser.add_argument("--hop-length", type=int, required=True)
     args = parser.parse_args()
+    expected_hop = {40000: 400, 48000: 480}[args.sample_rate]
+    if args.filter_length != 2048 or args.hop_length != expected_hop:
+        raise ValueError(
+            f"RVC v2 {args.sample_rate} Hz uses filter_length=2048 and "
+            f"hop_length={expected_hop}; received filter_length={args.filter_length}, "
+            f"hop_length={args.hop_length}."
+        )
     args.output.mkdir(parents=True, exist_ok=True)
     export_hubert(args.rvc_root, args.output)
     export_rmvpe(args.rvc_root, args.output)
