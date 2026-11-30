@@ -47,23 +47,23 @@ RVCV2TrainingDatasetWriter writes one append-only samples.bin file plus a small 
 
 The reader memory-maps the data file and expands only the requested training window to Float32. The training loop accepts a batchProvider closure, so the entire dataset is never loaded into RAM.
 
-## Build the training bundle
+## Build the inference and training bundle
 
 Open the repository's **Actions** tab, select **Build RVC v2 on-device training bundle**, choose 40 kHz or 48 kHz, and run the workflow. It:
 
 1. Clones the official RVC implementation at build time.
-2. Downloads the matching official pretrained v2 generator.
-3. Exports the fixed-window training graph, optimizer/checkpoint artifacts, and a matching inference graph.
-4. Validates the generated ONNX files.
-5. Uploads the bundle as a 30-day Actions artifact.
+2. Downloads the matching official pretrained v2 generator, HuBERT model, and RMVPE checkpoint.
+3. Exports the dynamic-length RVC generator graph, HuBERT v2 INT8 graph, RMVPE mel and pitch graphs, and the model-matched RVC linear spectrogram frontend.
+4. Exports the fixed-window training graph, optimizer/checkpoint artifacts, and initial speaker embedding.
+5. Validates the generated ONNX files and uploads the complete bundle as a 30-day Actions artifact.
 
 The workflow does not upload or process a user's personal voice recordings.
 
-## Build the iOS training runtime
+## Build the iOS runtime
 
-A second manual workflow, **Build ONNX Runtime iOS training framework**, checks out ONNX Runtime 1.24.2 and builds the iOS arm64 framework with the official training API build flag enabled. It stages the official C and Objective-C training pod archives as a GitHub Actions artifact.
+A second manual workflow, **Build ONNX Runtime iOS training framework**, checks out ONNX Runtime 1.24.2 and builds the iOS arm64 framework with training APIs and CoreML enabled. It verifies the C and Objective-C XCFramework archives, publishes them to an immutable GitHub Release, computes their SwiftPM checksums, and updates Package.swift to reference the binary targets.
 
-This is a build artifact, not yet a SwiftPM dependency. The next packaging step is to turn the training Objective-C framework into a SwiftPM binary target and link it to RVCKit. The current package therefore still reports the training runtime as unavailable until that is completed.
+After that workflow completes successfully, refresh the Swift package in Swift Playgrounds. Until then, the runtime-backed APIs remain unavailable in a plain package import.
 
 ## Runtime status and remaining integration
 
@@ -74,6 +74,6 @@ References:
 - [ORTTrainingSession API](https://onnxruntime.ai/docs/api/objectivec/Classes/ORTTrainingSession.html)
 - [Build ONNX Runtime with training APIs](https://onnxruntime.ai/docs/build/training.html)
 
-RVCV2OnDeviceTrainer contains the real Swift training-session path behind canImport(onnxruntime_training_objc). The current SwiftPM package does not yet bundle that training-enabled iOS framework, so RVCV2TrainingRuntimeAvailability.isAvailable remains false in a plain Swift Playgrounds package import. The ONNX artifact exporter and compact dataset store are implemented; packaging and linking the training-enabled iOS runtime into a SwiftPM binary target is the next integration task.
+RVCV2OnDeviceTrainer contains the real Swift TrainingSession path behind canImport(onnxruntime_training_objc). RVCV2ModelBundle can load the generated ONNX assets and construct a conversion pipeline or a training sample builder. RVCV2TrainingSampleBuilder uses the same HuBERT, RMVPE, and RVC spectrogram models to create one fixed training window at a time. The conversion pipeline is offline/batch mode; live microphone streaming is not yet connected.
 
-HuBERT/RMVPE feature extraction on iPad, end-to-end audio preprocessing, and conversion of the learned speaker vector into a conventional RVC .pth checkpoint are also not complete.
+The lightweight model is a speaker-conditioning adaptation graph, not a complete portable RVC .pth model. Standard arbitrary .pth import/export, retrieval-index blending, and the official discriminator-based GAN objective remain outside this alpha.
