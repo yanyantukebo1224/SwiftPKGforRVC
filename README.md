@@ -1,7 +1,7 @@
 # SwiftPKGforRVC
 
 **Version:** 0.1.0-alpha.14  
-**Status:** iPad inference package integration in progress; physical-device and generated-model validation are still required.
+**Status:** iPad runtime packaging and end-to-end validation in progress.
 
 An iPad-first Swift package for offline RVC v2 inference, with an upstream full-training path and a separate low-memory on-device adaptation path.
 
@@ -15,13 +15,13 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 - Official RMVPE export split into ONNX mel frontend and pitch network.
 - RVC-compatible spectrogram frontend export.
 - Swift ONNX Runtime inference adapters for HuBERT, RMVPE, spectrogram, and the RVC v2 generator.
-- Official ONNX Runtime Swift Package Manager dependency (1.24.2) for iOS inference, including CPU/CoreML-capable runtime bindings.
 - RVC's 768-D HuBERT alignment with upstream nearest-neighbor 2x frame repeat, F0 semitone shift, and 1...255 coarse-F0 mel encoding.
 - RVCV2ModelBundle validation and a factory for a complete conversion pipeline.
 - Import preflight API distinguishing ready RVCKit bundles, standard .pth checkpoints requiring conversion, standalone ONNX files, and legacy FAISS .index files.
 - Existing standard RVC v2 F0 .pth checkpoint conversion utility.
 - Full-training runner delegating preprocessing, RMVPE, HuBERT, generator/discriminator GAN training, and index construction to the official RVC implementation.
 - Separate low-memory ONNX Runtime speaker-conditioning adaptation path with disk-backed datasets and checkpoints.
+- iOS ONNX Runtime packaging workflow that builds the native C and Objective-C frameworks with training APIs and CoreML, publishes immutable XCFramework archives, and updates Package.swift with checksums.
 
 ## Training modes
 
@@ -33,22 +33,33 @@ See [Full RVC v2 training](Docs/RVC_V2_FULL_TRAINING.md).
 
 ### On-device adaptation
 
-The current ONNX Runtime training graph freezes the pretrained generator and updates a small 256-dimensional speaker-conditioning vector. This is a low-memory personalization mode, not full RVC GAN training. It requires the separate training-enabled iOS runtime build and has not yet been validated on a physical iPad.
+The separate ONNX Runtime training graph is a low-memory speaker-conditioning adaptation mode. It is not full RVC GAN training. It updates a 256-dimensional speaker-conditioning vector, and requires the training-enabled iOS runtime build. Physical-device validation is still required.
 
-## Inference and existing model compatibility
+## Activate the iPad runtime
 
-The iOS inference code now depends on Microsoft's official ONNX Runtime Swift Package Manager package. Add RVCKit to a Swift Playgrounds App project as a package dependency:
+The source package deliberately does not bundle a guessed or placeholder ONNX Runtime binary. To create the actual iOS XCFrameworks and wire them into SwiftPM:
+
+1. Open the repository's **Actions** tab.
+2. Run **Build ONNX Runtime iOS training framework**.
+3. Wait for the build and release step to complete.
+4. Refresh Swift Playgrounds' package dependencies.
+
+That workflow builds ONNX Runtime 1.24.2 for iOS arm64 with training APIs and CoreML enabled, publishes the C and Objective-C XCFramework archives to an immutable GitHub Release, computes checksums, and updates `Package.swift` to use those exact archives. Until it succeeds and its manifest commit appears, the Swift package can be added but its ONNX-backed inference/training runtime is not activated.
+
+## Add RVCKit to Swift Playgrounds
 
 1. Open a Swift Playgrounds App project.
 2. Add package: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 3. Select product `RVCKit`.
 4. Import `RVCKit` in the app.
 
-The package resolves ONNX Runtime 1.24.2 through Swift Package Manager. The official SPM package provides the Objective-C bindings and native iOS runtime used by RVCKit's inference implementation. It excludes ONNX Runtime's training-specific Objective-C classes, so this dependency enables inference, not the on-device training session.
+iPadOS 17 or later is required. Apple Silicon is recommended.
+
+## Import an existing RVC v2 model
 
 Use Tools/RVCV2Training/export_rvc_v2_checkpoint.py to convert a standard RVC v2 F0 .pth checkpoint into an RVCKit ONNX bundle. The conversion runs in a Python-capable Mac/PC/CI environment, not directly on iPad. The iPad imports the resulting complete bundle directory. The current importer does not support v1 or non-F0 checkpoints. Legacy FAISS .index files are not read directly; use the compact retrieval_index.rvcidx format.
 
-Use `RVCV2ModelImportAssessment.inspect(url)` to preflight a selected model or bundle before import.
+Use `RVCV2ModelImportAssessment.inspect(url)` to preflight a selected model or bundle.
 
 ## Build an inference model bundle
 
@@ -71,10 +82,11 @@ HuBERT input is 16 kHz mono. Its 768-dimensional output is aligned to RVC's 100 
 
 ## Current limitations
 
-- The generated ONNX graphs and the SPM-linked runtime still require end-to-end validation on a physical iPad.
+- The iOS runtime workflow has not yet completed successfully and its generated binary archives are not yet present in Package.swift.
+- The generated ONNX graphs and runtime still require end-to-end validation on a physical iPad.
 - Direct .pth-to-ONNX conversion on iPad is not implemented.
 - Full RVC GAN training is delegated to upstream RVC on a suitable Mac/PC environment; it is not performed on iPad.
-- The iPad's separate low-memory adaptation mode is not full GAN training and requires the training-enabled runtime.
+- The iPad's separate low-memory adaptation mode is not full GAN training.
 - Real-time microphone-to-speaker streaming and output scheduling are not implemented yet.
 - The standard portable .pth export path for the low-memory adapted speaker vector is not implemented.
 
