@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.0-alpha.8] - Unreleased
+
+### Added
+- Compact Float16 RVC v2 retrieval index with bounded 8,192-vector reservoir sampling.
+- Exact top-8 nearest-neighbor search and inverse-distance-squared blending at configurable index rate.
+- Automatic optional retrieval-index loading from an RVC v2 model bundle.
+
+### Changed
+- Training dataset segment generation now defaults to non-overlapping windows to avoid duplicate retrieval vectors.
+
 ## [0.1.0-alpha.7] - Unreleased
 
 ### Added
