@@ -186,6 +186,9 @@ def main():
         do_constant_folding=True,
     )
 
+    initial_embedding.detach().cpu().numpy().astype("<f4").tofile(
+        args.output / "speaker_embedding_initial.f32"
+    )
     metadata = {
         "format": "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
         "format_version": 1,
@@ -201,6 +204,14 @@ def main():
         "trainable_parameters": speaker_dim,
         "trainable_parameter_name": trainable[0],
         "objective": "waveform_l1 + official_rvc_kl",
+        "inference_model": "rvc_v2_inference.onnx",
+        "speaker_embedding_initial": "speaker_embedding_initial.f32",
+        "feature_models": {
+            "hubert": "hubert_v2_int8.onnx",
+            "rmvpe_mel": "rmvpe_mel.onnx",
+            "rmvpe_network": "rmvpe_e2e.onnx",
+            "spectrogram": "rvc_spectrogram.onnx"
+        },
         "optimizer": "AdamW",
         "frozen": "all pretrained generator weights",
         "note": "Lightweight speaker-conditioning adaptation; not full RVC GAN training.",
