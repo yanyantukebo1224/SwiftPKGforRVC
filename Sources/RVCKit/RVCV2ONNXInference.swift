@@ -397,7 +397,6 @@ public actor RVCV2RMVPEONNXPitchEstimator: RVCV2PitchTrackEstimating {
         return Self.decode(
             salience,
             frames: originalFrames,
-            paddedFrames: outputShape[1],
             threshold: voicingThreshold
         )
     }
@@ -411,7 +410,6 @@ public actor RVCV2RMVPEONNXPitchEstimator: RVCV2PitchTrackEstimating {
     private static func decode(
         _ salience: [Float],
         frames: Int,
-        paddedFrames: Int,
         threshold: Float
     ) -> [Float] {
         (0..<frames).map { frame in
@@ -564,7 +562,6 @@ public struct RVCV2TrainingSampleBuilder: Sendable {
         if contextual.count < requiredContextLength {
             contextual.append(contentsOf: repeatElement(0, count: requiredContextLength - contextual.count))
         }
-        let contextChunk = try RVCAudioChunk(samples: contextual, sampleRate: sampleRate)
         let context16k = try RVCSignalProcessor.resample(
             contextual, from: sampleRate, to: 16_000
         )
@@ -667,6 +664,184 @@ public struct RVCV2TrainingSampleBuilder: Sendable {
             }
         }
         return result
+    }
+}
+
+private struct RVCV2BundleFeatureModels: Decodable, Sendable {
+    let hubert: String
+    let rmvpeMel: String
+    let rmvpeNetwork: String
+    let spectrogram: String
+
+    enum CodingKeys: String, CodingKey {
+        case hubert
+        case rmvpeMel = "rmvpe_mel"
+        case rmvpeNetwork = "rmvpe_network"
+        case spectrogram
+    }
+}
+
+private struct RVCV2BundleManifest: Decodable, Sendable {
+    let format: String
+    let formatVersion: Int
+    let sampleRate: Int
+    let hopLength: Int
+    let featureDimension: Int
+    let speakerEmbeddingDimension: Int
+    let latentChannels: Int
+    let spectrogramChannels: Int
+    let segmentSamples: Int
+    let inferenceModel: String
+    let speakerEmbeddingInitial: String
+    let featureModels: RVCV2BundleFeatureModels
+
+    enum CodingKeys: String, CodingKey {
+        case format
+        case formatVersion = "format_version"
+        case sampleRate = "sample_rate"
+        case hopLength = "hop_length"
+        case featureDimension = "feature_dimension"
+        case speakerEmbeddingDimension = "speaker_embedding_dimension"
+        case latentChannels = "latent_channels"
+        case spectrogramChannels = "spectrogram_channels"
+        case segmentSamples = "segment_samples"
+        case inferenceModel = "inference_model"
+        case speakerEmbeddingInitial = "speaker_embedding_initial"
+        case featureModels = "feature_models"
+    }
+}
+
+/// Validated directory containing all ONNX models and metadata for RVC v2
+/// conversion and speaker-adaptation training.
+public struct RVCV2ModelBundle: Sendable {
+    public let directory: URL
+    public let sampleRate: Int
+    public let hopLength: Int
+    public let featureDimension: Int
+    public let speakerEmbeddingDimension: Int
+    public let latentChannels: Int
+    public let spectrogramChannels: Int
+    public let segmentSamples: Int
+    public let inferenceModelURL: URL
+    public let hubertModelURL: URL
+    public let rmvpeMelModelURL: URL
+    public let rmvpeNetworkModelURL: URL
+    public let spectrogramModelURL: URL
+    public let speakerEmbeddingURL: URL
+
+    public init(directory: URL, preferTrainedSpeaker: Bool = true) throws {
+        guard directory.isFileURL else {
+            throw RVCError.invalidConfiguration("RVC v2 bundle directory must be a local file URL.")
+        }
+        let manifestURL = directory.appendingPathComponent("bundle.json")
+        let manifest = try JSONDecoder().decode(
+            RVCV2BundleManifest.self,
+            from: Data(contentsOf: manifestURL)
+        )
+        guard manifest.format == "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
+              manifest.formatVersion == 1,
+              manifest.sampleRate > 0,
+              manifest.hopLength > 0,
+              manifest.featureDimension == 768,
+              manifest.speakerEmbeddingDimension > 0,
+              manifest.latentChannels > 0,
+              manifest.spectrogramChannels > 0,
+              manifest.segmentSamples > 0,
+              manifest.segmentSamples.isMultiple(of: manifest.hopLength) else {
+            throw RVCError.unsupportedModel("RVC v2 bundle metadata is invalid or unsupported.")
+        }
+        let featureDirectory = directory
+        let inference = directory.appendingPathComponent(manifest.inferenceModel)
+        let hubert = featureDirectory.appendingPathComponent(manifest.featureModels.hubert)
+        let rmvpeMel = featureDirectory.appendingPathComponent(manifest.featureModels.rmvpeMel)
+        let rmvpeNetwork = featureDirectory.appendingPathComponent(manifest.featureModels.rmvpeNetwork)
+        let spectrogram = featureDirectory.appendingPathComponent(manifest.featureModels.spectrogram)
+        let trainedEmbedding = directory.appendingPathComponent("speaker_embedding.f32")
+        let initialEmbedding = directory.appendingPathComponent(manifest.speakerEmbeddingInitial)
+        let embedding = preferTrainedSpeaker && FileManager.default.fileExists(atPath: trainedEmbedding.path)
+            ? trainedEmbedding : initialEmbedding
+        let required = [inference, hubert, rmvpeMel, rmvpeNetwork, spectrogram, embedding]
+        guard required.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else {
+            throw RVCError.unsupportedModel("One or more RVC v2 bundle model files are missing.")
+        }
+        self.directory = directory
+        self.sampleRate = manifest.sampleRate
+        self.hopLength = manifest.hopLength
+        self.featureDimension = manifest.featureDimension
+        self.speakerEmbeddingDimension = manifest.speakerEmbeddingDimension
+        self.latentChannels = manifest.latentChannels
+        self.spectrogramChannels = manifest.spectrogramChannels
+        self.segmentSamples = manifest.segmentSamples
+        self.inferenceModelURL = inference
+        self.hubertModelURL = hubert
+        self.rmvpeMelModelURL = rmvpeMel
+        self.rmvpeNetworkModelURL = rmvpeNetwork
+        self.spectrogramModelURL = spectrogram
+        self.speakerEmbeddingURL = embedding
+    }
+
+    public func loadSpeakerEmbedding() throws -> [Float] {
+        let data = try Data(contentsOf: speakerEmbeddingURL, options: [.mappedIfSafe])
+        let expectedBytes = speakerEmbeddingDimension * MemoryLayout<Float>.stride
+        guard data.count == expectedBytes else {
+            throw RVCError.unsupportedModel("Speaker embedding file has an invalid size.")
+        }
+        return data.withUnsafeBytes { raw in
+            (0..<speakerEmbeddingDimension).map { index in
+                let bits = UInt32(littleEndian: raw.loadUnaligned(
+                    fromByteOffset: index * MemoryLayout<UInt32>.stride,
+                    as: UInt32.self
+                ))
+                return Float(bitPattern: bits)
+            }
+        }
+    }
+
+    public func makeConversionPipeline(useCoreMLGenerator: Bool = true) throws -> RVCV2ConversionPipeline {
+        let content = try RVCV2HubertONNXEncoder(modelURL: hubertModelURL, useCoreML: false)
+        let pitch = try RVCV2RMVPEONNXPitchEstimator(
+            melModelURL: rmvpeMelModelURL,
+            networkModelURL: rmvpeNetworkModelURL,
+            useCoreML: false
+        )
+        let generator = try RVCV2ONNXInferenceSession(
+            modelURL: inferenceModelURL,
+            sampleRate: sampleRate,
+            hopLength: hopLength,
+            latentChannels: latentChannels,
+            speakerEmbeddingDimension: speakerEmbeddingDimension,
+            useCoreML: useCoreMLGenerator
+        )
+        return RVCV2ConversionPipeline(
+            contentEncoder: content,
+            pitchTrackEstimator: pitch,
+            generator: generator,
+            speakerEmbedding: try loadSpeakerEmbedding()
+        )
+    }
+
+    public func makeTrainingSampleBuilder() throws -> RVCV2TrainingSampleBuilder {
+        let content = try RVCV2HubertONNXEncoder(modelURL: hubertModelURL, useCoreML: false)
+        let pitch = try RVCV2RMVPEONNXPitchEstimator(
+            melModelURL: rmvpeMelModelURL,
+            networkModelURL: rmvpeNetworkModelURL,
+            useCoreML: false
+        )
+        let spectrogram = try RVCV2SpectrogramONNXEncoder(
+            modelURL: spectrogramModelURL,
+            sampleRate: sampleRate,
+            filterLength: (spectrogramChannels - 1) * 2,
+            hopLength: hopLength
+        )
+        return try RVCV2TrainingSampleBuilder(
+            contentEncoder: content,
+            pitchEstimator: pitch,
+            spectrogramEncoder: spectrogram,
+            sampleRate: sampleRate,
+            hopLength: hopLength,
+            segmentSamples: segmentSamples,
+            latentChannels: latentChannels
+        )
     }
 }
 
