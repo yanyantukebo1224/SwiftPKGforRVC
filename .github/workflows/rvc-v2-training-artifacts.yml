@@ -40,7 +40,7 @@ jobs:
 
       - name: Download official RVC v2 pretrained generator
         env:
-          SAMPLE_RATE: \${{ inputs.sample_rate }}
+          SAMPLE_RATE: ${{ inputs.sample_rate }}
         run: |
           python -m pip install --upgrade huggingface_hub
           if [ "$SAMPLE_RATE" = "40000" ]; then
@@ -53,7 +53,7 @@ jobs:
 
       - name: Export training and inference graphs
         env:
-          SAMPLE_RATE: \${{ inputs.sample_rate }}
+          SAMPLE_RATE: ${{ inputs.sample_rate }}
         run: |
           if [ "$SAMPLE_RATE" = "40000" ]; then
             CONFIG=".work/RVC/configs/v1/40k.json"
@@ -83,7 +83,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: rvc-v2-training-\${{ inputs.sample_rate }}
-          path: dist/rvc-v2-\${{ inputs.sample_rate }}/
+          name: rvc-v2-training-${{ inputs.sample_rate }}
+          path: dist/rvc-v2-${{ inputs.sample_rate }}/
           if-no-files-found: error
           retention-days: 30
