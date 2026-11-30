@@ -621,7 +621,7 @@ public struct RVCV2TrainingSampleBuilder: Sendable {
         let audioCount = try RVCSignalProcessor.resample(
             source.samples, from: source.sampleRate, to: sampleRate
         ).count
-        let stride = strideSamples ?? max(hopLength, segmentSamples / 2)
+        let stride = strideSamples ?? segmentSamples
         guard stride > 0 else {
             throw RVCError.invalidConfiguration("Training segment stride must be positive.")
         }
