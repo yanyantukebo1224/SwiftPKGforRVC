@@ -1,0 +1,19 @@
+{
+  "build_osx_archs": {
+    "iphoneos": ["arm64"]
+  },
+  "build_params": {
+    "base": [
+      "--parallel",
+      "--use_xcode",
+      "--build_apple_framework",
+      "--skip_tests",
+      "--enable_training_apis",
+      "--cmake_extra_defines=onnxruntime_BUILD_UNIT_TESTS=OFF"
+    ],
+    "iphoneos": [
+      "--ios",
+      "--apple_deploy_target=17.0"
+    ]
+  }
+}
