@@ -157,6 +157,7 @@ def main():
         loss=PrecomputedLoss(),
         optimizer=artifacts.OptimType.AdamW,
         artifact_directory=str(args.output / "ort_training"),
+        additional_output_names=["speaker_embedding"],
     )
 
     infer_path = args.output / "rvc_v2_inference.onnx"
