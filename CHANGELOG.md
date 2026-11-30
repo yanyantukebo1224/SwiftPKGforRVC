@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.0-alpha.9] - Unreleased
+
+### Added
+- End-to-end Swift usage guide for bundle loading, conversion, training-data preparation, speaker adaptation, retrieval-index generation, and checkpoint import.
+- CI validation for Python exporter syntax and GitHub Actions workflow YAML.
+
+### Changed
+- ONNX Runtime Python training artifact generation is pinned to 1.24.2 to match the iOS runtime build.
+- Training checkpoints are saved to and resumed from a dedicated checkpoint directory.
+
 ## [0.1.0-alpha.8] - Unreleased
 
 ### Added
