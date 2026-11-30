@@ -1,7 +1,7 @@
 # SwiftPKGforRVC
 
-**Version:** 0.1.0-alpha.12  
-**Status:** Early development — API and bundle format may change.
+**Version:** 0.1.0-alpha.13  
+**Status:** Release-candidate preparation — inference import preflight and compatibility checks are being hardened; physical-device validation is still required.
 
 An iPad-first Swift package for offline RVC v2 inference and lightweight on-device speaker adaptation.
 
@@ -17,6 +17,7 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 - Swift ONNX Runtime inference adapters for HuBERT, RMVPE, spectrogram, and the RVC v2 generator.
 - RVC's 768-D HuBERT alignment with the upstream nearest-neighbor 2x frame repeat, F0 semitone shift, and 1...255 coarse-F0 mel encoding.
 - RVCV2ModelBundle validation and a factory for a complete conversion pipeline.
+- Import preflight API that distinguishes ready RVCKit bundles, standard .pth checkpoints requiring conversion, standalone ONNX files, and legacy FAISS .index files.
 - RVCV2TrainingSampleBuilder that builds actual training windows from audio using HuBERT, RMVPE, and the model-matched spectrogram.
 - Lightweight training graph: frozen pretrained generator with a trainable 256-D speaker-conditioning vector.
 - ONNX Runtime TrainingSession backend with AdamW, scheduler, checkpoint saving, and speaker-vector export.
@@ -29,7 +30,7 @@ This is **not the full official RVC GAN trainer**. The lightweight training mode
 
 The complete inference pipeline is batch/offline conversion. An optional compact retrieval index is supported: it stores up to 8,192 768-D vectors as Float16 and applies RVC's top-8 inverse-distance feature blend. Real-time microphone-to-speaker streaming, output scheduling, and underrun handling are not implemented yet.
 
-A conversion utility for conventional RVC v2 F0 .pth checkpoints is included at Tools/RVCV2Training/export_rvc_v2_checkpoint.py. It creates an inference bundle using the feature models from a previously generated RVCKit bundle. This conversion currently runs on a Python-capable desktop/CI environment, not directly inside Swift Playgrounds. Exporting the lightweight adapted embedding back into a standard portable .pth checkpoint is not implemented yet.
+Standard RVC v2 F0 .pth checkpoints can be imported through the included Python exporter, but **the .pth-to-ONNX conversion currently runs on a Python-capable Mac, PC, or CI runner—not directly on the iPad**. The iPad can load the resulting RVCKit bundle. Legacy FAISS .index files are not directly compatible; use the compact retrieval_index.rvcidx format. Exporting the lightweight adapted embedding back into a standard portable .pth checkpoint is not implemented.
 
 ## Build the model bundle
 
@@ -57,6 +58,8 @@ No personal voice recording is uploaded by the workflow. Training data stays on 
 ## Import an existing RVC v2 model
 
 Use Tools/RVCV2Training/export_rvc_v2_checkpoint.py with an official RVC source checkout, a v2 F0 .pth checkpoint, its matching config JSON, and a generated RVCKit feature bundle. The script exports the selected speaker ID into the same dynamic ONNX generator interface used by the on-device pipeline. Only v2 + F0 checkpoints are accepted.
+
+Use `RVCV2ModelImportAssessment.inspect(url)` before presenting an import action. It reports whether the selected input is a complete RVCKit bundle, a checkpoint that needs conversion, a standalone ONNX graph, or an unsupported legacy index. It does not claim that a .pth file can run directly.
 
 ## Build and activate the iOS runtime
 
