@@ -40,18 +40,18 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(
-            name: "onnxruntime_training_c",
+            name: "onnxruntime_c",
             url: "{base}/{c_name}",
             checksum: "{c_sum}"
         ),
         .binaryTarget(
-            name: "onnxruntime_training_objc",
+            name: "onnxruntime_objc",
             url: "{base}/{objc_name}",
             checksum: "{objc_sum}"
         ),
         .target(
             name: "RVCKit",
-            dependencies: ["onnxruntime_training_c", "onnxruntime_training_objc"]
+            dependencies: ["onnxruntime_c", "onnxruntime_objc"]
         ),
         .testTarget(name: "RVCKitTests", dependencies: ["RVCKit"])
     ]
