@@ -154,9 +154,12 @@ public actor RVCV2OnDeviceTrainer {
             return value
         }
         let outputs = try session.trainStep(withInputValues: inputs)
-        guard let lossValue = outputs.first else {
-            throw RVCError.unsupportedModel("Training graph returned no loss value.")
+        let outputNames = try session.getTrainOutputNames()
+        guard let lossIndex = outputNames.firstIndex(of: "loss"),
+              outputs.indices.contains(lossIndex) else {
+            throw RVCError.unsupportedModel("Training graph did not expose the loss output.")
         }
+        let lossValue = outputs[lossIndex]
         let lossData = try lossValue.tensorData()
         guard lossData.length >= MemoryLayout<Float>.size else {
             throw RVCError.unsupportedModel("Training loss output is empty.")
@@ -221,26 +224,25 @@ public actor RVCV2OnDeviceTrainer {
         try checkpoint.save(toPath: destination.path, withOptimizerState: true)
     }
 
-    /// Reads the updated trainable vector from the graph output after the last update.
-    /// The extra forward pass is intentional: trainStep outputs the pre-update vector.
-    public func exportSpeakerEmbedding(using batch: RVCV2TrainingBatch) throws -> URL {
-        let values = try makeInputValues(batch)
-        let names = try session.getTrainInputNames()
-        let inputs = try names.map { name -> ORTValue in
-            guard let value = values[name] else {
-                throw RVCError.unsupportedModel("Training graph requested an unknown input: \(name)")
-            }
-            return value
+    /// Exports only the trainable parameters from the ORT checkpoint buffer.
+    /// The bundle currently trains a single 256-D speaker-conditioning vector.
+    public func exportSpeakerEmbedding() throws -> URL {
+        let buffer = try session.toBuffer(withTrainable: true)
+        let data = try buffer.tensorData()
+        guard data.length == bundleSpeakerEmbeddingDimension * MemoryLayout<Float>.stride else {
+            throw RVCError.unsupportedModel("Unexpected trainable parameter buffer size.")
         }
-        let outputs = try session.trainStep(withInputValues: inputs)
-        guard outputs.count >= 2 else {
-            throw RVCError.unsupportedModel("Training graph did not expose speaker_embedding.")
-        }
-        let data = try outputs[1].tensorData()
         let destination = bundle.root.appendingPathComponent("speaker_embedding.f32")
         try Data(bytes: data.bytes, count: data.length).write(to: destination, options: .atomic)
-        try session.lazyResetGrad()
         return destination
+    }
+
+    private var bundleSpeakerEmbeddingDimension: Int {
+        // RVC v2's standard gin_channels value is carried in bundle.json.
+        // Keep this fallback for older alpha.5 bundles.
+        let metadata = (try? Data(contentsOf: bundle.metadata))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        return metadata?["speaker_embedding_dimension"] as? Int ?? 256
     }
 
     private func makeInputValues(_ batch: RVCV2TrainingBatch) throws -> [String: ORTValue] {
