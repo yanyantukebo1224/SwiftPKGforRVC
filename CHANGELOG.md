@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-alpha.11] - Unreleased
+
+### Added
+- FP16 conversion for RVC v2 generator weights while preserving FP32 ONNX inputs and outputs.
+- Separate inference-only and full training artifacts to avoid distributing optimizer/checkpoint data when only conversion is needed.
+- FP16 inference conversion for imported conventional RVC v2 checkpoints.
+
 ## [0.1.0-alpha.10] - Unreleased
 
 ### Fixed
