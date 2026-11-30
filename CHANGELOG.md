@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-alpha.12] - Unreleased
+
+### Changed
+- FP16 ONNX conversion now falls back to a valid FP32 generator graph if conversion is unsupported.
+- CoreML provider attachment is best-effort; ONNX Runtime falls back to CPU when CoreML cannot be enabled.
+
 ## [0.1.0-alpha.11] - Unreleased
 
 ### Added
