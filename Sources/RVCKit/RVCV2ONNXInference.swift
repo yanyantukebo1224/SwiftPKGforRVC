@@ -497,6 +497,179 @@ public actor RVCV2SpectrogramONNXEncoder {
     }
 }
 
+/// Builds real RVC v2 training windows from a source recording using the same
+/// HuBERT, RMVPE, and linear-spectrogram models as inference.
+public struct RVCV2TrainingSampleBuilder: Sendable {
+    public let contentEncoder: any RVCContentEncoding
+    public let pitchEstimator: any RVCV2PitchTrackEstimating
+    public let spectrogramEncoder: RVCV2SpectrogramONNXEncoder
+    public let sampleRate: Int
+    public let hopLength: Int
+    public let segmentSamples: Int
+    public let latentChannels: Int
+    public let contextSeconds: Double
+
+    public init(
+        contentEncoder: any RVCContentEncoding,
+        pitchEstimator: any RVCV2PitchTrackEstimating,
+        spectrogramEncoder: RVCV2SpectrogramONNXEncoder,
+        sampleRate: Int,
+        hopLength: Int,
+        segmentSamples: Int,
+        latentChannels: Int = 192,
+        contextSeconds: Double = 0.5
+    ) throws {
+        guard sampleRate > 0, hopLength > 0, segmentSamples > 0,
+              segmentSamples.isMultiple(of: hopLength),
+              latentChannels > 0, contextSeconds >= 0.2 else {
+            throw RVCError.invalidConfiguration("Invalid RVC v2 training sample dimensions.")
+        }
+        self.contentEncoder = contentEncoder
+        self.pitchEstimator = pitchEstimator
+        self.spectrogramEncoder = spectrogramEncoder
+        self.sampleRate = sampleRate
+        self.hopLength = hopLength
+        self.segmentSamples = segmentSamples
+        self.latentChannels = latentChannels
+        self.contextSeconds = contextSeconds
+    }
+
+    public var framesPerSegment: Int { segmentSamples / hopLength }
+
+    public func makeBatch(from source: RVCAudioChunk, startSample: Int) async throws -> RVCV2TrainingBatch {
+        guard startSample >= 0 else {
+            throw RVCError.invalidConfiguration("Training segment offset cannot be negative.")
+        }
+        let targetAudio = try RVCSignalProcessor.resample(
+            source.samples, from: source.sampleRate, to: sampleRate
+        )
+        guard startSample < targetAudio.count else {
+            throw RVCError.invalidConfiguration("Training segment offset is beyond the recording.")
+        }
+
+        let segmentEnd = min(startSample + segmentSamples, targetAudio.count)
+        var segment = Array(targetAudio[startSample..<segmentEnd])
+        if segment.count < segmentSamples {
+            segment.append(contentsOf: repeatElement(0, count: segmentSamples - segment.count))
+        }
+        let segmentChunk = try RVCAudioChunk(samples: segment, sampleRate: sampleRate)
+
+        let contextSamples = Int((contextSeconds * Double(sampleRate)).rounded())
+        let contextStart = max(0, startSample - contextSamples)
+        let leftPadding = max(0, contextSamples - startSample)
+        let contextEnd = min(targetAudio.count, startSample + segmentSamples + contextSamples)
+        var contextual = Array(repeating: Float.zero, count: leftPadding)
+        contextual.append(contentsOf: targetAudio[contextStart..<contextEnd])
+        let requiredContextLength = contextSamples + segmentSamples + contextSamples
+        if contextual.count < requiredContextLength {
+            contextual.append(contentsOf: repeatElement(0, count: requiredContextLength - contextual.count))
+        }
+        let contextChunk = try RVCAudioChunk(samples: contextual, sampleRate: sampleRate)
+        let context16k = try RVCSignalProcessor.resample(
+            contextual, from: sampleRate, to: 16_000
+        )
+        let context16kChunk = try RVCAudioChunk(samples: context16k, sampleRate: 16_000)
+
+        let phoneTensor = try await contentEncoder.encodeContent(context16kChunk)
+        let f0Track = try await pitchEstimator.estimateTrack(samples: context16k, sampleRate: 16_000)
+        let specTensor = try await spectrogramEncoder.encode(segmentChunk)
+
+        let frames = framesPerSegment
+        let contextFrameOffset = Int((contextSeconds * 100).rounded())
+        let phone = Self.cropFeatures(phoneTensor, startFrame: contextFrameOffset, frames: frames)
+        let frequencies = Self.cropTrack(f0Track, startFrame: contextFrameOffset, frames: frames)
+        let pitch = try RVCV2PitchTrack(frequencies: frequencies)
+        guard specTensor.shape.count == 3, specTensor.shape[0] == 1,
+              specTensor.shape[1] == spectrogramEncoder.channelCount else {
+            throw RVCError.inferenceFailed("RVC spectrogram frontend returned an invalid training tensor.")
+        }
+        let spectrogram = Self.cropChannelsFirst(
+            specTensor,
+            frames: frames
+        )
+        return try RVCV2TrainingBatch(
+            phone: phone,
+            pitch: pitch.coarse,
+            pitchF: pitch.continuous,
+            spectrogram: spectrogram,
+            waveform: segment,
+            latentNoise: RVCV2TrainingBatch.makeNoise(frames: frames, channels: latentChannels),
+            frames: frames,
+            featureDimension: 768,
+            spectrogramChannels: spectrogramEncoder.channelCount,
+            latentChannels: latentChannels,
+            segmentSamples: segmentSamples
+        )
+    }
+
+    /// Writes each segment immediately; only one training window is resident at a time.
+    @discardableResult
+    public func appendAllSegments(
+        from source: RVCAudioChunk,
+        to writer: RVCV2TrainingDatasetWriter,
+        strideSamples: Int? = nil
+    ) async throws -> Int {
+        let audioCount = try RVCSignalProcessor.resample(
+            source.samples, from: source.sampleRate, to: sampleRate
+        ).count
+        let stride = strideSamples ?? max(hopLength, segmentSamples / 2)
+        guard stride > 0 else {
+            throw RVCError.invalidConfiguration("Training segment stride must be positive.")
+        }
+        var written = 0
+        var start = 0
+        while start < audioCount {
+            let batch = try await makeBatch(from: source, startSample: start)
+            _ = try writer.append(batch)
+            written += 1
+            start += stride
+        }
+        try writer.finish()
+        return written
+    }
+
+    private static func cropFeatures(_ tensor: RVCTensor, startFrame: Int, frames: Int) -> [Float] {
+        let dimensions = 768
+        let available = tensor.shape.count == 3 ? tensor.shape[1] : 0
+        var result = Array(repeating: Float.zero, count: frames * dimensions)
+        guard available > 0 else { return result }
+        for frame in 0..<frames {
+            let sourceFrame = min(max(0, startFrame + frame), available - 1)
+            let sourceStart = sourceFrame * dimensions
+            let destinationStart = frame * dimensions
+            result.replaceSubrange(
+                destinationStart..<(destinationStart + dimensions),
+                with: tensor.values[sourceStart..<(sourceStart + dimensions)]
+            )
+        }
+        return result
+    }
+
+    private static func cropTrack(_ values: [Float], startFrame: Int, frames: Int) -> [Float] {
+        guard !values.isEmpty else { return Array(repeating: 0, count: frames) }
+        return (0..<frames).map { frame in
+            let index = min(max(0, startFrame + frame), values.count - 1)
+            return values[index]
+        }
+    }
+
+    private static func cropChannelsFirst(_ tensor: RVCTensor, frames: Int) -> [Float] {
+        let channels = tensor.shape[1]
+        let available = tensor.shape[2]
+        var result = Array(repeating: Float.zero, count: channels * frames)
+        for channel in 0..<channels {
+            for frame in 0..<frames {
+                if frame < available {
+                    result[channel * frames + frame] = tensor.values[channel * available + frame]
+                } else if available > 0 {
+                    result[channel * frames + frame] = tensor.values[channel * available + available - 1]
+                }
+            }
+        }
+        return result
+    }
+}
+
 /// Complete offline RVC v2 conversion path, using RMVPE or the YIN fallback.
 public struct RVCV2ConversionPipeline: Sendable {
     public let contentEncoder: any RVCContentEncoding
