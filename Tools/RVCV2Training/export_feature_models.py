@@ -167,15 +167,67 @@ def export_rmvpe(rvc_root: Path, output: Path) -> None:
     }, indent=2) + "\n")
 
 
+def export_rvc_spectrogram(output: Path, sample_rate: int, filter_length: int, hop_length: int) -> None:
+    class LinearSpectrogram(nn.Module):
+        def __init__(self):
+            super().__init__()
+            n_fft = filter_length
+            fourier = np.fft.rfft(np.eye(n_fft), axis=0)
+            self.register_buffer("real_basis", torch.from_numpy(fourier.real.copy()).float())
+            self.register_buffer("imag_basis", torch.from_numpy(fourier.imag.copy()).float())
+            self.register_buffer("window", torch.hann_window(n_fft).float())
+            self.pad = (n_fft - hop_length) // 2
+
+        def forward(self, audio):
+            padded = torch.nn.functional.pad(audio.unsqueeze(1), (self.pad, self.pad), mode="reflect").squeeze(1)
+            frames = padded.unfold(1, filter_length, hop_length).permute(0, 2, 1)
+            frames = frames * self.window.reshape(1, -1, 1)
+            real = torch.matmul(self.real_basis, frames)
+            imag = torch.matmul(self.imag_basis, frames)
+            return torch.sqrt(real.square() + imag.square() + 2e-7)
+
+    model = LinearSpectrogram().eval()
+    samples = max(filter_length * 4, sample_rate)
+    audio = torch.zeros(1, samples, dtype=torch.float32)
+    path = output / "rvc_spectrogram.onnx"
+    torch.onnx.export(
+        model,
+        (audio,),
+        str(path),
+        input_names=["waveform"],
+        output_names=["spectrogram"],
+        dynamic_axes={
+            "waveform": {1: "audio_samples"},
+            "spectrogram": {2: "spectrogram_frames"},
+        },
+        opset_version=17,
+        do_constant_folding=True,
+    )
+    graph = onnx.load(str(path))
+    onnx.checker.check_model(graph)
+    (output / "rvc_spectrogram.json").write_text(json.dumps({
+        "sample_rate": sample_rate,
+        "filter_length": filter_length,
+        "hop_length": hop_length,
+        "spectrogram_channels": filter_length // 2 + 1,
+        "center": False,
+        "window": "hann",
+    }, indent=2) + "\\n")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rvc-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--sample-rate", type=int, choices=[40000, 48000], required=True)
+    parser.add_argument("--filter-length", type=int, required=True)
+    parser.add_argument("--hop-length", type=int, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     export_hubert(args.rvc_root, args.output)
     export_rmvpe(args.rvc_root, args.output)
-    print("Exported HuBERT v2 INT8 and RMVPE ONNX feature models.")
+    export_rvc_spectrogram(args.output, args.sample_rate, args.filter_length, args.hop_length)
+    print("Exported HuBERT v2 INT8, RMVPE, and RVC spectrogram ONNX feature models.")
 
 
 if __name__ == "__main__":
