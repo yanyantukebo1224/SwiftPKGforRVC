@@ -79,7 +79,7 @@ See [RVC v2 inference and on-device adaptation](Docs/RVC_V2_INFERENCE.md) for Sw
 
 ## Audio and inference notes
 
-HuBERT input is 16 kHz mono. Its v2 768-dimensional output is linearly upsampled 2x to match RVC's 100 Hz pitch frames. RMVPE is exported with the official 16 kHz / 1024 FFT / 160 hop frontend and local-average-cents decoder. The RVC spectrogram export matches the training configuration's FFT and hop size.
+HuBERT input is 16 kHz mono. Its v2 768-dimensional output is aligned by repeating each 50 Hz frame twice, matching the official RVC 100 Hz nearest-neighbor path. RMVPE is exported with the official 16 kHz / 1024 FFT / 160 hop frontend and local-average-cents decoder. The RVC spectrogram export matches the training configuration's FFT and hop size.
 
 The YIN estimator remains available as a lightweight fallback, but RMVPE is the recommended pitch path for RVC v2 conversion. Build an optional retrieval index from the compact dataset with RVCV2RetrievalIndexBuilder; RVCV2ModelBundle automatically loads retrieval_index.rvcidx when present.
 
