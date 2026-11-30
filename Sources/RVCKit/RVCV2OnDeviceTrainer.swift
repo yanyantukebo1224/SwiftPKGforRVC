@@ -117,8 +117,12 @@ public struct RVCV2TrainingBundle: Sendable {
     }
 }
 
+#if canImport(onnxruntime_training_objc) || canImport(onnxruntime_objc)
 #if canImport(onnxruntime_training_objc)
 import onnxruntime_training_objc
+#else
+import onnxruntime_objc
+#endif
 
 public enum RVCV2TrainingRuntimeAvailability {
     public static let isAvailable = true
