@@ -76,6 +76,23 @@ public enum RVCV2FeatureAlignment {
     }
 }
 
+/// Whole-track F0 estimator used by the RVC v2 conversion and training paths.
+public protocol RVCV2PitchTrackEstimating: Sendable {
+    func estimateTrack(samples: [Float], sampleRate: Int) async throws -> [Float]
+}
+
+/// Portable YIN fallback. RMVPE should be used for model-matched conversion.
+public struct RVCV2YINPitchTrackEstimator: RVCV2PitchTrackEstimating {
+    private let estimator: any RVCF0Estimating
+    public init(estimator: any RVCF0Estimating = RVCYINF0Estimator()) {
+        self.estimator = estimator
+    }
+    public func estimateTrack(samples: [Float], sampleRate: Int) async throws -> [Float] {
+        let frames = try RVCSignalProcessor.frames(samples, frameLength: 640, hopLength: 160)
+        return try frames.map { try estimator.estimate($0, sampleRate: sampleRate) ?? 0 }
+    }
+}
+
 #if canImport(onnxruntime_objc)
 import onnxruntime_objc
 
@@ -230,7 +247,7 @@ public actor RVCV2HubertONNXEncoder: RVCContentEncoding {
     private let environment: ORTEnv
     private let session: ORTSession
 
-    public init(modelURL: URL, useCoreML: Bool = true, intraOpThreads: Int32 = 2) throws {
+    public init(modelURL: URL, useCoreML: Bool = false, intraOpThreads: Int32 = 2) throws {
         guard modelURL.isFileURL else {
             throw RVCError.invalidConfiguration("HuBERT model URL must be local.")
         }
@@ -277,21 +294,236 @@ public actor RVCV2HubertONNXEncoder: RVCContentEncoding {
     }
 }
 
-/// Complete offline RVC v2 conversion path. The pitch estimator can be replaced by RMVPE.
+/// Executes the exported RMVPE mel frontend and salience network, then applies
+/// the upstream 9-bin local-average cents decoder.
+public actor RVCV2RMVPEONNXPitchEstimator: RVCV2PitchTrackEstimating {
+    private let environment: ORTEnv
+    private let melSession: ORTSession
+    private let networkSession: ORTSession
+    private let voicingThreshold: Float
+
+    public init(
+        melModelURL: URL,
+        networkModelURL: URL,
+        voicingThreshold: Float = 0.03,
+        useCoreML: Bool = false,
+        intraOpThreads: Int32 = 2
+    ) throws {
+        guard melModelURL.isFileURL, networkModelURL.isFileURL,
+              voicingThreshold > 0, voicingThreshold < 1 else {
+            throw RVCError.invalidConfiguration("Invalid RMVPE model configuration.")
+        }
+        self.environment = try ORTEnv(loggingLevel: .warning)
+        let melOptions = try ORTSessionOptions()
+        try melOptions.setIntraOpNumThreads(intraOpThreads)
+        if useCoreML {
+            try melOptions.appendCoreMLExecutionProvider(
+                withOptionsV2: ["MLComputeUnits": "CPUAndNeuralEngine"]
+            )
+        }
+        let networkOptions = try ORTSessionOptions()
+        try networkOptions.setIntraOpNumThreads(intraOpThreads)
+        if useCoreML {
+            try networkOptions.appendCoreMLExecutionProvider(
+                withOptionsV2: ["MLComputeUnits": "CPUAndNeuralEngine"]
+            )
+        }
+        self.melSession = try ORTSession(env: environment, modelPath: melModelURL.path, sessionOptions: melOptions)
+        self.networkSession = try ORTSession(env: environment, modelPath: networkModelURL.path, sessionOptions: networkOptions)
+        self.voicingThreshold = voicingThreshold
+        guard Set(try melSession.inputNames()).contains("audio"),
+              Set(try melSession.outputNames()).contains("mel"),
+              Set(try networkSession.inputNames()).contains("mel"),
+              Set(try networkSession.outputNames()).contains("salience") else {
+            throw RVCError.unsupportedModel("RMVPE ONNX tensor names do not match the RVCKit contract.")
+        }
+    }
+
+    public func estimateTrack(samples: [Float], sampleRate: Int) async throws -> [Float] {
+        let audio16k = try RVCSignalProcessor.resample(samples, from: sampleRate, to: 16_000)
+        let audioData = Self.floatData(audio16k)
+        let audioValue = try ORTValue(tensorData: audioData, elementType: .float, shape: [1, audio16k.count])
+        let melOutputs = try melSession.run(
+            withInputs: ["audio": audioValue],
+            outputNames: ["mel"],
+            runOptions: nil
+        )
+        guard let melValue = melOutputs["mel"] else {
+            throw RVCError.inferenceFailed("RMVPE mel frontend returned no mel tensor.")
+        }
+        let melShape = try melValue.tensorTypeAndShapeInfo().shape.map(\.intValue)
+        guard melShape.count == 3, melShape[0] == 1, melShape[1] == 128, melShape[2] > 0 else {
+            throw RVCError.inferenceFailed("RMVPE mel tensor has an unexpected shape.")
+        }
+        let melData = try melValue.tensorData()
+        let melValues = Array(UnsafeBufferPointer(
+            start: melData.bytes.assumingMemoryBound(to: Float.self),
+            count: melData.length / MemoryLayout<Float>.stride
+        ))
+        let originalFrames = melShape[2]
+        let paddedFrames = ((originalFrames + 31) / 32) * 32
+        var paddedMel = Array(repeating: Float.zero, count: 128 * paddedFrames)
+        for channel in 0..<128 {
+            let sourceStart = channel * originalFrames
+            let destinationStart = channel * paddedFrames
+            paddedMel.replaceSubrange(
+                destinationStart..<(destinationStart + originalFrames),
+                with: melValues[sourceStart..<(sourceStart + originalFrames)]
+            )
+        }
+        let networkInput = try ORTValue(
+            tensorData: Self.floatData(paddedMel),
+            elementType: .float,
+            shape: [1, 128, paddedFrames]
+        )
+        let networkOutputs = try networkSession.run(
+            withInputs: ["mel": networkInput],
+            outputNames: ["salience"],
+            runOptions: nil
+        )
+        guard let salienceValue = networkOutputs["salience"] else {
+            throw RVCError.inferenceFailed("RMVPE network returned no salience tensor.")
+        }
+        let outputShape = try salienceValue.tensorTypeAndShapeInfo().shape.map(\.intValue)
+        guard outputShape.count == 3, outputShape[0] == 1,
+              outputShape[1] >= originalFrames, outputShape[2] == 360 else {
+            throw RVCError.inferenceFailed("RMVPE salience tensor has an unexpected shape.")
+        }
+        let outputData = try salienceValue.tensorData()
+        let salience = Array(UnsafeBufferPointer(
+            start: outputData.bytes.assumingMemoryBound(to: Float.self),
+            count: outputData.length / MemoryLayout<Float>.stride
+        ))
+        return Self.decode(
+            salience,
+            frames: originalFrames,
+            paddedFrames: outputShape[1],
+            threshold: voicingThreshold
+        )
+    }
+
+    private static func floatData(_ values: [Float]) -> NSMutableData {
+        values.withUnsafeBufferPointer {
+            NSMutableData(bytes: $0.baseAddress!, length: $0.count * MemoryLayout<Float>.stride)
+        }
+    }
+
+    private static func decode(
+        _ salience: [Float],
+        frames: Int,
+        paddedFrames: Int,
+        threshold: Float
+    ) -> [Float] {
+        (0..<frames).map { frame in
+            let start = frame * 360
+            let row = salience[start..<(start + 360)]
+            var center = 0
+            var maximum: Float = -.infinity
+            for (index, value) in row.enumerated() where value > maximum {
+                center = index
+                maximum = value
+            }
+            guard maximum > threshold else { return 0 }
+            var weightedCents = 0.0
+            var weightSum = 0.0
+            for offset in -4...4 {
+                let bin = center + offset
+                guard (0..<360).contains(bin) else { continue }
+                let weight = Double(row[row.index(row.startIndex, offsetBy: bin)])
+                let cents = 20.0 * Double(bin) + 1997.3794084376191
+                weightedCents += weight * cents
+                weightSum += weight
+            }
+            guard weightSum > 0 else { return 0 }
+            return Float(10 * pow(2, (weightedCents / weightSum) / 1200))
+        }
+    }
+}
+
+/// ONNX frontend for the exact RVC training linear spectrogram (center=false).
+public actor RVCV2SpectrogramONNXEncoder {
+    private let environment: ORTEnv
+    private let session: ORTSession
+    public let sampleRate: Int
+    public let filterLength: Int
+    public let hopLength: Int
+    public let channelCount: Int
+
+    public init(modelURL: URL, sampleRate: Int, filterLength: Int, hopLength: Int) throws {
+        guard modelURL.isFileURL, sampleRate > 0, filterLength > 0, hopLength > 0 else {
+            throw RVCError.invalidConfiguration("Invalid RVC spectrogram model configuration.")
+        }
+        self.environment = try ORTEnv(loggingLevel: .warning)
+        let options = try ORTSessionOptions()
+        try options.setIntraOpNumThreads(2)
+        self.session = try ORTSession(env: environment, modelPath: modelURL.path, sessionOptions: options)
+        self.sampleRate = sampleRate
+        self.filterLength = filterLength
+        self.hopLength = hopLength
+        self.channelCount = filterLength / 2 + 1
+        guard Set(try session.inputNames()).contains("waveform"),
+              Set(try session.outputNames()).contains("spectrogram") else {
+            throw RVCError.unsupportedModel("RVC spectrogram ONNX tensor names do not match RVCKit.")
+        }
+    }
+
+    public func encode(_ audio: RVCAudioChunk) async throws -> RVCTensor {
+        let samples = try RVCSignalProcessor.resample(audio.samples, from: audio.sampleRate, to: sampleRate)
+        let input = try ORTValue(
+            tensorData: samples.withUnsafeBufferPointer {
+                NSMutableData(bytes: $0.baseAddress!, length: $0.count * MemoryLayout<Float>.stride)
+            },
+            elementType: .float,
+            shape: [1, samples.count]
+        )
+        let outputs = try session.run(
+            withInputs: ["waveform": input],
+            outputNames: ["spectrogram"],
+            runOptions: nil
+        )
+        guard let value = outputs["spectrogram"] else {
+            throw RVCError.inferenceFailed("RVC spectrogram model returned no output.")
+        }
+        let shape = try value.tensorTypeAndShapeInfo().shape.map(\.intValue)
+        guard shape.count == 3, shape[0] == 1, shape[1] == channelCount else {
+            throw RVCError.inferenceFailed("RVC spectrogram output has an unexpected shape.")
+        }
+        let data = try value.tensorData()
+        let values = Array(UnsafeBufferPointer(
+            start: data.bytes.assumingMemoryBound(to: Float.self),
+            count: data.length / MemoryLayout<Float>.stride
+        ))
+        return try RVCTensor(shape: shape, values: values)
+    }
+}
+
+/// Complete offline RVC v2 conversion path, using RMVPE or the YIN fallback.
 public struct RVCV2ConversionPipeline: Sendable {
     public let contentEncoder: any RVCContentEncoding
-    public let pitchEstimator: any RVCF0Estimating
+    public let pitchTrackEstimator: any RVCV2PitchTrackEstimating
     public let generator: RVCV2ONNXInferenceSession
     public let speakerEmbedding: [Float]
 
     public init(
         contentEncoder: any RVCContentEncoding,
-        pitchEstimator: any RVCF0Estimating,
+        pitchEstimator: any RVCF0Estimating = RVCYINF0Estimator(),
         generator: RVCV2ONNXInferenceSession,
         speakerEmbedding: [Float]
     ) {
         self.contentEncoder = contentEncoder
-        self.pitchEstimator = pitchEstimator
+        self.pitchTrackEstimator = RVCV2YINPitchTrackEstimator(estimator: pitchEstimator)
+        self.generator = generator
+        self.speakerEmbedding = speakerEmbedding
+    }
+
+    public init(
+        contentEncoder: any RVCContentEncoding,
+        pitchTrackEstimator: any RVCV2PitchTrackEstimating,
+        generator: RVCV2ONNXInferenceSession,
+        speakerEmbedding: [Float]
+    ) {
+        self.contentEncoder = contentEncoder
+        self.pitchTrackEstimator = pitchTrackEstimator
         self.generator = generator
         self.speakerEmbedding = speakerEmbedding
     }
@@ -302,17 +534,12 @@ public struct RVCV2ConversionPipeline: Sendable {
         randomSeed: UInt64? = nil
     ) async throws -> RVCAudioChunk {
         let source16k = try RVCSignalProcessor.resample(audio.samples, from: audio.sampleRate, to: 16_000)
-        let content = try await contentEncoder.encodeContent(
-            RVCAudioChunk(samples: source16k, sampleRate: 16_000)
-        )
+        let sourceChunk = try RVCAudioChunk(samples: source16k, sampleRate: 16_000)
+        let content = try await contentEncoder.encodeContent(sourceChunk)
         guard content.shape.count == 3, content.shape[0] == 1 else {
             throw RVCError.inferenceFailed("HuBERT content features have invalid dimensions.")
         }
-
-        let pitchFrames = try RVCSignalProcessor.frames(source16k, frameLength: 640, hopLength: 160)
-        var frequencies = try pitchFrames.map {
-            try pitchEstimator.estimate($0, sampleRate: 16_000) ?? 0
-        }
+        var frequencies = try await pitchTrackEstimator.estimateTrack(samples: source16k, sampleRate: 16_000)
         let frameCount = content.shape[1]
         if frequencies.count > frameCount {
             frequencies = Array(frequencies.prefix(frameCount))
