@@ -6,7 +6,7 @@ public struct RVCAudioChunk: Sendable, Equatable {
     public let sampleRate: Int
 
     public init(samples: [Float], sampleRate: Int) throws {
-        guard !samples.isEmpty, sampleRate > 0 else {
+        guard !samples.isEmpty, sampleRate > 0, samples.allSatisfy({ $0.isFinite }) else {
             throw RVCError.invalidAudioBuffer
         }
         self.samples = samples
@@ -15,5 +15,9 @@ public struct RVCAudioChunk: Sendable, Equatable {
 
     public var duration: TimeInterval {
         Double(samples.count) / Double(sampleRate)
+    }
+
+    public var peakLevel: Float {
+        samples.reduce(Float.zero) { max($0, abs($1)) }
     }
 }
