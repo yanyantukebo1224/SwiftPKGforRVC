@@ -94,11 +94,13 @@ public struct RVCV2YINPitchTrackEstimator: RVCV2PitchTrackEstimating {
     }
 }
 
-#if canImport(onnxruntime_training_objc) || canImport(onnxruntime_objc)
+#if canImport(onnxruntime_training_objc) || canImport(onnxruntime_objc) || canImport(OnnxRuntimeBindings)
 #if canImport(onnxruntime_training_objc)
 import onnxruntime_training_objc
-#else
+#elseif canImport(onnxruntime_objc)
 import onnxruntime_objc
+#else
+import OnnxRuntimeBindings
 #endif
 
 public enum RVCV2InferenceRuntimeAvailability {
