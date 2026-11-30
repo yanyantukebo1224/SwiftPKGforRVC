@@ -51,7 +51,10 @@ let package = Package(
         ),
         .target(
             name: "RVCKit",
-            dependencies: ["onnxruntime", "onnxruntime_objc"]
+            dependencies: [
+                .target(name: "onnxruntime", condition: .when(platforms: [.iOS])),
+                .target(name: "onnxruntime_objc", condition: .when(platforms: [.iOS]))
+            ]
         ),
         .testTarget(name: "RVCKitTests", dependencies: ["RVCKit"])
     ]
