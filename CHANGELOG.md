@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.0-alpha.10] - Unreleased
+
+### Fixed
+- Corrected HuBERT 50 Hz to 100 Hz alignment to match upstream RVC's default PyTorch nearest-neighbor interpolation rather than linear interpolation.
+- Applied the official generator weight-normalization removal step when importing standard v2 F0 checkpoints.
+
+### Tests
+- Updated HuBERT alignment tests to assert repeated adjacent frames, matching the official pipeline.
+
 ## [0.1.0-alpha.9] - Unreleased
 
 ### Added
