@@ -18,12 +18,13 @@ public final class RVCMicrophoneInput: @unchecked Sendable {
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.channelCount > 0, format.sampleRate > 0 else { throw RVCError.invalidAudioBuffer }
+        let sampleRate = Int(format.sampleRate)
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { buffer, _ in
             guard let channelData = buffer.floatChannelData else { return }
             let count = Int(buffer.frameLength)
             guard count > 0 else { return }
             let mono = Array(UnsafeBufferPointer(start: channelData[0], count: count))
-            onSamples(mono, Int(format.sampleRate))
+            onSamples(mono, sampleRate)
         }
         do {
             try engine.start()
