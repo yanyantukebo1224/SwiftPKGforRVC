@@ -5,7 +5,7 @@ let package = Package(
     name: "SwiftPKGforRVC",
     platforms: [
         .iOS(.v17),
-        .macOS(.v14)
+        .macOS(.v11)
     ],
     products: [
         .library(
@@ -13,18 +13,9 @@ let package = Package(
             targets: ["RVCKit"]
         )
     ],
-    dependencies: [
-        .package(
-            url: "https://github.com/microsoft/onnxruntime-swift-package-manager",
-            from: "1.24.2"
-        )
-    ],
     targets: [
         .target(
-            name: "RVCKit",
-            dependencies: [
-                .product(name: "onnxruntime", package: "onnxruntime-swift-package-manager")
-            ]
+            name: "RVCKit"
         ),
         .testTarget(
             name: "RVCKitTests",
