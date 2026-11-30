@@ -1,6 +1,6 @@
 name: Build ONNX Runtime iOS training framework
 
-on:
+'on':
   workflow_dispatch:
 
 permissions:
