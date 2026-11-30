@@ -2,9 +2,9 @@
 
 ## 1. Generate a model bundle
 
-Run the GitHub Actions workflow **Build RVC v2 on-device training bundle** and choose 40 kHz or 48 kHz. Download and extract its artifact into the app's local Documents directory.
+Run the GitHub Actions workflow **Build RVC v2 on-device training bundle** and choose 40 kHz or 48 kHz. It publishes two artifacts. For conversion, download rvc-v2-inference-<sample_rate>; for on-device training, download rvc-v2-training-<sample_rate>. Extract the chosen artifact into the app's local Documents directory.
 
-The bundle includes the RVC v2 generator, INT8 HuBERT v2, RMVPE frontend/network, matching linear spectrogram frontend, initial speaker embedding, metadata, and ONNX Runtime training artifacts.
+The inference artifact includes the RVC v2 generator, INT8 HuBERT v2, RMVPE frontend/network, matching linear spectrogram frontend, initial speaker embedding, and metadata. Generator weights are FP16 with FP32 inputs/outputs. The training artifact contains those same files plus ONNX Runtime training graphs, optimizer, and checkpoint.
 
 ## 2. Activate the iOS runtime
 
