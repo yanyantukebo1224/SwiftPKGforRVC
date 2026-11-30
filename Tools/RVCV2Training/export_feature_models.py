@@ -212,7 +212,7 @@ def export_rvc_spectrogram(output: Path, sample_rate: int, filter_length: int, h
         "spectrogram_channels": filter_length // 2 + 1,
         "center": False,
         "window": "hann",
-    }, indent=2) + "\\n")
+    }, indent=2) + "\n")
 
 
 def main():
