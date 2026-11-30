@@ -40,7 +40,7 @@ let package = Package(
     ],
     targets: [
         .binaryTarget(
-            name: "onnxruntime_c",
+            name: "onnxruntime",
             url: "{base}/{c_name}",
             checksum: "{c_sum}"
         ),
@@ -51,7 +51,7 @@ let package = Package(
         ),
         .target(
             name: "RVCKit",
-            dependencies: ["onnxruntime_c", "onnxruntime_objc"]
+            dependencies: ["onnxruntime", "onnxruntime_objc"]
         ),
         .testTarget(name: "RVCKitTests", dependencies: ["RVCKit"])
     ]
