@@ -1,6 +1,6 @@
 # SwiftPKGforRVC
 
-**Version:** 0.1.0-alpha.5  
+**Version:** 0.1.0-alpha.6  
 **Status:** Early development — API may change.
 
 An iPad-first Swift package for building a fully on-device RVC (Retrieval-based Voice Conversion) workflow.
@@ -30,7 +30,7 @@ Included:
 - Unit tests and GitHub Actions CI.
 
 Not included yet:
-- Training-enabled ONNX Runtime iOS framework linked into SwiftPM / Swift Playgrounds.
+- Training-enabled ONNX Runtime iOS framework linked into SwiftPM / Swift Playgrounds (a GitHub Actions build workflow now produces the framework artifact).
 - HuBERT feature extraction and RMVPE on iPad.
 - Full official RVC generator + multi-period-discriminator GAN training.
 - Standard RVC .pth checkpoint export from the trained speaker vector.
@@ -66,7 +66,7 @@ The first iPad target freezes pretrained RVC v2 generator weights and trains onl
 
 The compact dataset stores features and spectrograms as Float16, coarse F0 as UInt8, and audio as PCM16. A memory-mapped reader expands only one training window at a time.
 
-The GitHub Actions workflow **Build RVC v2 on-device training bundle** exports the fixed-shape ONNX training graph, optimizer/checkpoint artifacts, and matching inference graph. The runtime backend uses ONNX Runtime's actual TrainingSession API when a training-enabled iOS runtime is linked. The SwiftPM package does not bundle that runtime yet, so it is not active in a plain Swift Playgrounds import.
+The GitHub Actions workflow **Build RVC v2 on-device training bundle** exports the fixed-shape ONNX training graph, optimizer/checkpoint artifacts, and matching inference graph. The runtime backend uses ONNX Runtime's actual TrainingSession API when a training-enabled iOS runtime is linked. A second GitHub Actions workflow now builds the training-enabled iOS arm64 framework, but that artifact is not yet linked into SwiftPM; the trainer is not active in a plain Swift Playgrounds import yet.
 
 ## Requirements
 
