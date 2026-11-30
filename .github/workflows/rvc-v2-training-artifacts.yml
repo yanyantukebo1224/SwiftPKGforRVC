@@ -63,7 +63,7 @@ jobs:
             --rvc-root .work/RVC \
             --output "dist/rvc-v2-${{ inputs.sample_rate }}" \
             --sample-rate "${{ inputs.sample_rate }}" \
-            --filter-length "$([ "${{ inputs.sample_rate }}" = "40000" ] && echo 2048 || echo 4096)" \
+            --filter-length 2048 \
             --hop-length "$([ "${{ inputs.sample_rate }}" = "40000" ] && echo 400 || echo 480)"
 
       - name: Export training and inference graphs
