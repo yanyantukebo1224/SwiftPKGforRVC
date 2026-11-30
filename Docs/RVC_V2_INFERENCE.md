@@ -4,7 +4,7 @@
 
 Run the GitHub Actions workflow **Build RVC v2 on-device training bundle** and choose 40 kHz or 48 kHz. It publishes two artifacts. For conversion, download rvc-v2-inference-<sample_rate>; for on-device training, download rvc-v2-training-<sample_rate>. Extract the chosen artifact into the app's local Documents directory.
 
-The inference artifact includes the RVC v2 generator, INT8 HuBERT v2, RMVPE frontend/network, matching linear spectrogram frontend, initial speaker embedding, and metadata. Generator weights are FP16 with FP32 inputs/outputs. The training artifact contains those same files plus ONNX Runtime training graphs, optimizer, and checkpoint.
+The inference artifact includes the RVC v2 generator, INT8 HuBERT v2, RMVPE frontend/network, matching linear spectrogram frontend, initial speaker embedding, and metadata. Generator weights are converted to FP16 with FP32 inputs/outputs when supported; the exporter records a safe FP32 fallback if conversion is unavailable. The training artifact contains those same files plus ONNX Runtime training graphs, optimizer, and checkpoint.
 
 ## 2. Activate the iOS runtime
 
@@ -14,7 +14,7 @@ The inference and training APIs are only available when the training-enabled Obj
 
 ## 3. Offline inference
 
-The model bundle factory wires together the content encoder, RMVPE, optional retrieval index, and generator:
+The model bundle factory wires together the content encoder, RMVPE, optional retrieval index, and generator. CoreML is attempted for the generator; if the provider cannot be attached, ONNX Runtime continues with CPU execution:
 
     let model = try RVCV2ModelBundle(directory: bundleDirectory)
     let converter = try model.makeConversionPipeline()
