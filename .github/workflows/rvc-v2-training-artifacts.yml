@@ -96,6 +96,22 @@ jobs:
               print(f"validated: {path} ({path.stat().st_size:,} bytes)")
           PY
 
+      - name: Assemble inference-only bundle
+        env:
+          SAMPLE_RATE: ${{ inputs.sample_rate }}
+        run: |
+          SOURCE="dist/rvc-v2-$SAMPLE_RATE"
+          TARGET="dist/rvc-v2-inference-$SAMPLE_RATE"
+          mkdir -p "$TARGET"
+          cp "$SOURCE/rvc_v2_inference.onnx" "$TARGET/"
+          cp "$SOURCE/hubert_v2_int8.onnx" "$TARGET/"
+          cp "$SOURCE/rmvpe_mel.onnx" "$TARGET/"
+          cp "$SOURCE/rmvpe_e2e.onnx" "$TARGET/"
+          cp "$SOURCE/rvc_spectrogram.onnx" "$TARGET/"
+          cp "$SOURCE/speaker_embedding_initial.f32" "$TARGET/"
+          cp "$SOURCE/bundle.json" "$TARGET/"
+          cp "$SOURCE"/*.json "$TARGET/" 2>/dev/null || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: rvc-v2-inference-${{ inputs.sample_rate }}
