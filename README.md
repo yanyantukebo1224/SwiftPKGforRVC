@@ -1,40 +1,95 @@
 # SwiftPKGforRVC
 
-An iPad-first, native Swift implementation of the RVC voice-conversion pipeline.
+**Version:** 0.1.0-alpha.1  
+**Status:** Early development — API may change.
 
-The target is to run locally on iPad (starting with iPad Air M2) using Swift Playgrounds:
-- Load and run supported RVC ONNX models.
-- Perform offline voice conversion.
-- Train or fine-tune compatible RVC models on-device.
-- Stream microphone audio through a real-time conversion pipeline.
+An iPad-first Swift package for building a fully on-device RVC (Retrieval-based Voice Conversion) workflow.
 
-## Current status
+Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 
-**Scaffolding stage.** The repository is being structured before integrating the ONNX Runtime iOS binary.
+## Goals
 
-No Python interpreter, remote inference server, or Mac is required at runtime. Development/build tooling may use GitHub Actions to prepare and validate distributable Swift packages.
+- Run exported RVC ONNX models locally on iPad.
+- Convert audio files offline.
+- Train/fine-tune compatible RVC models on-device.
+- Stream microphone audio through a low-latency conversion pipeline.
+- Be consumable from Swift Playgrounds without requiring a Mac at runtime.
 
-## Architecture
+## Current release contents
 
-- `RVCKit`: public Swift API and pipeline orchestration.
-- `RVCModel`: model metadata and tensor contracts.
-- `RVCAudio`: audio buffers, resampling, and chunking.
-- `RVCTraining`: on-device training components (planned).
-- ONNX Runtime: inference backend, to be integrated as an iOS-compatible Swift package.
+This first alpha is a package foundation, not a working RVC converter yet.
 
-## Important scope notes
+Included:
+- Swift Package Manager manifest (RVCKit product).
+- RVC configuration and model metadata types.
+- Validated Float32 tensor container.
+- Audio chunk value type.
+- Inference backend protocol boundary.
+- Unit tests and GitHub Actions CI.
 
-ONNX Runtime is an inference runtime; it does not automatically provide RVC training. Training requires differentiable operators and optimizer support, so it will be a separate implementation track.
+Not included yet:
+- ONNX Runtime binary/framework.
+- RVC generator implementation.
+- HuBERT/content encoder or F0 estimator.
+- Model training/autograd/optimizer.
+- Microphone streaming engine.
 
-A standard RVC checkpoint may contain weights and configuration but not a complete executable graph. Each RVC submodel (content encoder, F0 estimator, generator, and optional retrieval index) needs a compatible implementation or exported ONNX graph.
+## Add to Swift Playgrounds
+
+1. Open an App playground.
+2. Open the project navigator and choose Add Document → Swift Package.
+3. Enter:
+
+   https://github.com/yanyantukebo1224/SwiftPKGforRVC
+
+4. Select the RVCKit product and add it to the project.
+5. Import it in Swift: import RVCKit
+
+For a reproducible version, select the release tag once one is published. During alpha development, the default branch may change frequently.
 
 ## Requirements
 
-- iPadOS 17+
-- Swift 6
-- Swift Playgrounds app project
-- iPad with Apple Silicon recommended
+- iPadOS 17 or later (package deployment target).
+- Swift 6 toolchain.
+- Swift Playgrounds App playground.
+- Apple Silicon iPad recommended.
+
+## Architecture plan
+
+| Layer | Responsibility | Status |
+|---|---|---|
+| RVCKit | Public API and orchestration | Foundation |
+| Model metadata | RVC model contract | Initial |
+| Tensor boundary | Dense Float32 tensors | Initial |
+| ONNX backend | ONNX Runtime session and tensor bridge | Planned |
+| Audio | Resampling, buffering, chunking | Initial |
+| RVC inference | Content features, F0, generator | Planned |
+| Training | Differentiable ops, optimizer, checkpoints | Planned |
+| Streaming | AVAudioEngine input/output | Planned |
+
+## Important technical notes
+
+ONNX Runtime is an inference runtime; it does not automatically train an RVC model. On-device training needs a separate differentiable execution path and optimizer.
+
+A typical RVC checkpoint does not necessarily contain a complete executable graph. The content encoder, pitch estimator, generator, and optional retrieval index need compatible implementations or exported model files.
+
+A .pth checkpoint is not directly executable by Swift. The initial inference route is to export compatible submodels to ONNX before loading them on-device.
+
+## Development
+
+Run tests on a Mac with Swift 6:
+
+    swift build
+    swift test
+
+GitHub Actions runs the same package checks on pushes and pull requests.
+
+## Versioning
+
+This project uses Semantic Versioning. While the API is experimental, releases use pre-release identifiers such as 0.1.0-alpha.1.
+
+See CHANGELOG.md.
 
 ## License
 
-To be selected before distributing model conversion or training code. Third-party components retain their own licenses.
+No project-wide license has been selected yet. Until a license is added, do not assume this repository grants permission to redistribute or reuse its code. Third-party components retain their own licenses.
