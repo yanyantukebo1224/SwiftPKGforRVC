@@ -35,8 +35,8 @@ public struct RVCV2PitchTrack: Sendable, Equatable {
         let multiplier = pow(2, Float(semitoneShift) / 12)
         f0 = f0.map { $0 > 0 ? $0 * multiplier : 0 }
 
-        let melMinimum = 1127 * log(1 + 50 / 700)
-        let melMaximum = 1127 * log(1 + 1100 / 700)
+        let melMinimum = Float(1127) * log(Float(1) + Float(50) / Float(700))
+        let melMaximum = Float(1127) * log(Float(1) + Float(1100) / Float(700))
         let coarse = f0.map { frequency -> Int64 in
             guard frequency > 0 else { return 1 }
             let mel = 1127 * log(1 + frequency / 700)
