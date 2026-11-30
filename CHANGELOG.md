@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.0-alpha.6] - Unreleased
+
+### Added
+- GitHub Actions workflow to build the ONNX Runtime 1.24.2 iOS arm64 framework with training APIs enabled.
+- Build settings for the official ONNX Runtime iOS training API.
+
+### Limitations
+- The produced Objective-C training pod archive is not yet wrapped as a SwiftPM binary target.
+
 ## [0.1.0-alpha.5] - Unreleased
 
 ### Added
