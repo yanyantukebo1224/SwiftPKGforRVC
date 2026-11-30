@@ -29,6 +29,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install numpy==1.26.4 onnx==1.17.0 torch==2.5.1
+          python -m pip install transformers==4.44.2 librosa==0.10.2.post1 scipy==1.14.1
           python -m pip install \
             --index-url https://aiinfra.pkgs.visualstudio.com/PublicPackages/_packaging/ORT/pypi/simple/ \
             onnxruntime-training
@@ -49,6 +50,18 @@ jobs:
           fi
           hf download lj1995/VoiceConversionWebUI "$MODEL" --local-dir .work/models
           echo "PRETRAINED_G=.work/models/$MODEL" >> "$GITHUB_ENV"
+
+      - name: Download official HuBERT and RMVPE feature checkpoints
+        run: |
+          python -m pip install --upgrade huggingface_hub
+          hf download lj1995/VoiceConversionWebUI --include "hubert_base/*" --local-dir .work/RVC/assets
+          hf download lj1995/VoiceConversionWebUI rmvpe.pt --local-dir .work/RVC/assets/rmvpe
+
+      - name: Export HuBERT v2 and RMVPE ONNX feature models
+        run: |
+          python Tools/RVCV2Training/export_feature_models.py \
+            --rvc-root .work/RVC \
+            --output "dist/rvc-v2-${{ inputs.sample_rate }}"
 
       - name: Export training and inference graphs
         env:
