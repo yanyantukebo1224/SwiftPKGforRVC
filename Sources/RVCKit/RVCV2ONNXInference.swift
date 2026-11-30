@@ -548,12 +548,16 @@ public struct RVCV2TrainingSampleBuilder: Sendable {
     public var framesPerSegment: Int { segmentSamples / hopLength }
 
     public func makeBatch(from source: RVCAudioChunk, startSample: Int) async throws -> RVCV2TrainingBatch {
-        guard startSample >= 0 else {
-            throw RVCError.invalidConfiguration("Training segment offset cannot be negative.")
-        }
         let targetAudio = try RVCSignalProcessor.resample(
             source.samples, from: source.sampleRate, to: sampleRate
         )
+        return try await makeBatch(fromTargetAudio: targetAudio, startSample: startSample)
+    }
+
+    private func makeBatch(fromTargetAudio targetAudio: [Float], startSample: Int) async throws -> RVCV2TrainingBatch {
+        guard startSample >= 0 else {
+            throw RVCError.invalidConfiguration("Training segment offset cannot be negative.")
+        }
         guard startSample < targetAudio.count else {
             throw RVCError.invalidConfiguration("Training segment offset is beyond the recording.")
         }
@@ -619,9 +623,10 @@ public struct RVCV2TrainingSampleBuilder: Sendable {
         to writer: RVCV2TrainingDatasetWriter,
         strideSamples: Int? = nil
     ) async throws -> Int {
-        let audioCount = try RVCSignalProcessor.resample(
+        let targetAudio = try RVCSignalProcessor.resample(
             source.samples, from: source.sampleRate, to: sampleRate
-        ).count
+        )
+        let audioCount = targetAudio.count
         let stride = strideSamples ?? segmentSamples
         guard stride > 0 else {
             throw RVCError.invalidConfiguration("Training segment stride must be positive.")
@@ -629,7 +634,7 @@ public struct RVCV2TrainingSampleBuilder: Sendable {
         var written = 0
         var start = 0
         while start < audioCount {
-            let batch = try await makeBatch(from: source, startSample: start)
+            let batch = try await makeBatch(fromTargetAudio: targetAudio, startSample: start)
             _ = try writer.append(batch)
             written += 1
             start += stride
