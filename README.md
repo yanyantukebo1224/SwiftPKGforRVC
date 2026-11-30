@@ -1,6 +1,6 @@
 # SwiftPKGforRVC
 
-**Version:** 0.1.0-alpha.3  
+**Version:** 0.1.0-alpha.4  
 **Status:** Early development — API may change.
 
 An iPad-first Swift package for building a fully on-device RVC (Retrieval-based Voice Conversion) workflow.
@@ -21,7 +21,7 @@ Included:
 - Content encoder / generator stage protocols.
 - Local inference session facade and backend protocol.
 - iOS microphone capture adapter and bounded realtime FIFO.
-- Training configuration, dataset manifest entry, backend protocol, progress, and checkpoint API.
+- Training configuration, dataset manifest entry, backend protocol, progress, checkpoint API, and experimental trainable speaker-feature adapter.
 - Unit tests and GitHub Actions CI.
 
 Not included yet:
@@ -58,7 +58,7 @@ The actual inference worker, output scheduling, audio-session configuration, and
 
 See Docs/ON_DEVICE_TRAINING.md.
 
-The package defines a training API boundary, but no concrete training backend is included. ONNX Runtime inference does not train weights. Full RVC training requires forward/backward graphs, optimizer state, discriminator and feature losses, and checkpoint conversion. The practical first milestone is limited speaker adaptation with a small trainable parameter set.
+RVCKit includes a small pure-Swift speaker-feature adapter that can update per-channel scale/bias parameters with SGD and save/reload its checkpoint. This is an experimental adaptation primitive, not a complete RVC model trainer. The package still has no concrete RVC generator training backend. ONNX Runtime inference does not train weights. Full RVC training requires forward/backward graphs, optimizer state, discriminator and feature losses, and checkpoint conversion. The practical first milestone is limited speaker adaptation with a small trainable parameter set.
 
 ## Requirements
 
