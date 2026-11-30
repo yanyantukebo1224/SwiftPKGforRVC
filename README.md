@@ -27,7 +27,7 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 
 This is **not the full official RVC GAN trainer**. The lightweight training mode omits the multi-period discriminator, adversarial loss, feature-matching loss, and mel loss. It is speaker-conditioning adaptation; quality may be lower than a complete RVC training run.
 
-The complete inference pipeline is batch/offline conversion. Real-time microphone-to-speaker streaming, output scheduling, underrun handling, and retrieval-index search/blending are not implemented yet.
+The complete inference pipeline is batch/offline conversion. An optional compact retrieval index is supported: it stores up to 8,192 768-D vectors as Float16 and applies RVC's top-8 inverse-distance feature blend. Real-time microphone-to-speaker streaming, output scheduling, and underrun handling are not implemented yet.
 
 A conventional third-party RVC .pth import/export path is not implemented yet. The current bundle workflow exports a compatible base RVC v2 generator and its initial speaker embedding; on-device training produces a replacement speaker embedding for that graph.
 
@@ -44,6 +44,7 @@ The generated bundle contains:
 - speaker_embedding_initial.f32
 - bundle.json
 - ort_training/ with the training model, optimizer, and checkpoint
+- optional retrieval_index.rvcidx, generated from the on-device training dataset
 
 No personal voice recording is uploaded by the workflow. Training data stays on the device when using the Swift sample builder.
 
@@ -66,7 +67,7 @@ iPadOS 17 or later is required. Apple Silicon is recommended.
 
 HuBERT input is 16 kHz mono. Its v2 768-dimensional output is linearly upsampled 2x to match RVC's 100 Hz pitch frames. RMVPE is exported with the official 16 kHz / 1024 FFT / 160 hop frontend and local-average-cents decoder. The RVC spectrogram export matches the training configuration's FFT and hop size.
 
-The YIN estimator remains available as a lightweight fallback, but RMVPE is the recommended pitch path for RVC v2 conversion.
+The YIN estimator remains available as a lightweight fallback, but RMVPE is the recommended pitch path for RVC v2 conversion. Build an optional retrieval index from the compact dataset with RVCV2RetrievalIndexBuilder; RVCV2ModelBundle automatically loads retrieval_index.rvcidx when present.
 
 ## Realtime status
 
