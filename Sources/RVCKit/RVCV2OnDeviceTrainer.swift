@@ -222,11 +222,10 @@ public actor RVCV2OnDeviceTrainer {
 
     public func saveCheckpoint() throws {
         let destination = bundle.root.appendingPathComponent("checkpoint_latest", isDirectory: true)
-        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: destination.path) {
             try FileManager.default.removeItem(at: destination)
         }
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         try checkpoint.save(toPath: destination.path, withOptimizerState: true)
     }
 
