@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.0-alpha.7] - Unreleased
+
+### Added
+- Dynamic-length RVC v2 ONNX generator inference session.
+- Official HuBERT v2 INT8 export and Swift feature encoder.
+- Official RMVPE mel frontend and E2E network ONNX exports with Swift pitch decoder.
+- Model-matched RVC linear spectrogram ONNX frontend.
+- RVC v2 model bundle validation, speaker-vector loading, and conversion-pipeline factory.
+- Training sample builder that creates windows from audio with HuBERT, RMVPE, and RVC spectrogram features.
+- SwiftPM runtime packaging workflow that publishes training-enabled ONNX Runtime XCFramework archives and updates binary target checksums.
+- RVC v2 pitch encoding and HuBERT alignment tests.
+
+### Limitations
+- Full official RVC GAN training and retrieval-index search/blending are not implemented.
+- Real-time microphone-to-output streaming is not implemented.
+- Standard arbitrary .pth import/export is not implemented.
+- The ONNX Runtime SwiftPM binary targets become available only after the manual runtime workflow completes successfully.
+
 ## [0.1.0-alpha.6] - Unreleased
 
 ### Added
@@ -32,8 +50,6 @@
 - JSON checkpoint save/load for the trainable adapter.
 - Unit tests verifying that training reduces feature reconstruction error.
 
-All notable changes to SwiftPKGforRVC are documented here.
-
 ## [0.1.0-alpha.3] - Unreleased
 
 ### Added
@@ -44,13 +60,6 @@ All notable changes to SwiftPKGforRVC are documented here.
 - On-device training configuration, dataset-example metadata, backend protocol, progress reporting, and checkpoint API.
 - iPad training architecture and runtime limitations documentation.
 - Signal processing, F0, and realtime buffer tests.
-
-### Not yet implemented
-- Concrete ONNX Runtime iOS adapter and packaged runtime.
-- HuBERT-compatible feature model and production F0 model such as RMVPE.
-- RVC generator graph mapping and full waveform conversion.
-- Realtime inference worker and audio output scheduler.
-- Concrete on-device optimizer/training backend and full RVC GAN training.
 
 ## [0.1.0-alpha.2] - Unreleased
 
@@ -69,4 +78,3 @@ All notable changes to SwiftPKGforRVC are documented here.
 - Mono audio chunk type.
 - Inference backend protocol abstraction.
 - Unit tests and macOS Swift Package CI workflow.
-- Project goals, current limitations, and versioning documentation.
