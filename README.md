@@ -1,6 +1,6 @@
 # SwiftPKGforRVC
 
-**Version:** 0.1.0-alpha.7  
+**Version:** 0.1.0-alpha.10  
 **Status:** Early development — API and bundle format may change.
 
 An iPad-first Swift package for offline RVC v2 inference and lightweight on-device speaker adaptation.
@@ -15,7 +15,7 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 - Official RMVPE export split into ONNX mel frontend and pitch network.
 - RVC-compatible linear spectrogram frontend export for training.
 - Swift ONNX Runtime inference adapters for HuBERT, RMVPE, spectrogram, and the RVC v2 generator.
-- RVC's 768-D HuBERT alignment, 2x interpolation, F0 semitone shift, and 1...255 coarse-F0 mel encoding.
+- RVC's 768-D HuBERT alignment with the upstream nearest-neighbor 2x frame repeat, F0 semitone shift, and 1...255 coarse-F0 mel encoding.
 - RVCV2ModelBundle validation and a factory for a complete conversion pipeline.
 - RVCV2TrainingSampleBuilder that builds actual training windows from audio using HuBERT, RMVPE, and the model-matched spectrogram.
 - Lightweight training graph: frozen pretrained generator with a trainable 256-D speaker-conditioning vector.
