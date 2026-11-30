@@ -1,12 +1,27 @@
 # Changelog
 
+## [0.1.0-alpha.5] - Unreleased
+
+### Added
+- RVC v2 speaker-adaptation ONNX exporter based on the official SynthesizerTrnMs768NSFsid architecture.
+- GitHub Actions workflow to export 40 kHz and 48 kHz RVC v2 training bundles.
+- Conditional Swift ONNX Runtime TrainingSession implementation with AdamW steps, scheduler, checkpoint saving, and speaker-vector export.
+- Fixed-window RVC v2 training batch type with validation and latent-noise generation.
+- Disk-backed dataset format using Float16 features/spectrograms, UInt8 coarse F0, and PCM16 audio.
+- Dataset round-trip and shape-validation tests.
+- Documentation describing the official RVC training path and the reduced iPad adaptation mode.
+
+### Limitations
+- The full RVC multi-period-discriminator GAN objective is not included in the lightweight adaptation mode.
+- The training-enabled ONNX Runtime iOS framework is not yet bundled into SwiftPM.
+- HuBERT/RMVPE feature extraction and standard .pth checkpoint export remain unimplemented.
+
 ## [0.1.0-alpha.4] - Unreleased
 
 ### Added
 - Experimental per-channel speaker-feature adapter with pure Swift SGD updates.
 - JSON checkpoint save/load for the trainable adapter.
 - Unit tests verifying that training reduces feature reconstruction error.
-
 
 All notable changes to SwiftPKGforRVC are documented here.
 
