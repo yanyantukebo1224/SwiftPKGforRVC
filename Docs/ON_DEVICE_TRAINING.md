@@ -20,7 +20,10 @@ ONNX Runtime inference and ONNX Runtime Training are different runtimes. An infe
 - Invalidate cache whenever any of those values change.
 
 ### Stage C — practical first training target
-- Start with a small speaker-conditioning adapter or a limited subset of generator parameters.
+- RVCKit now includes an experimental per-channel affine speaker-feature adapter with a pure Swift SGD step and JSON checkpoint save/load.
+- Train the adapter on aligned source/target feature tensors; this provides a small, testable on-device learning primitive.
+- Next, connect dataset feature extraction to this adapter and evaluate speaker similarity on held-out clips.
+- After that, attempt a limited subset of generator parameters.
 - Freeze the large content encoder and most of the generator.
 - Use small batches, gradient accumulation, periodic checkpoints, and cancellation.
 - Validate the resulting adapter against held-out clips before exporting it.
