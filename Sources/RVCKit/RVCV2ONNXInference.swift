@@ -93,8 +93,16 @@ public struct RVCV2YINPitchTrackEstimator: RVCV2PitchTrackEstimating {
     }
 }
 
-#if canImport(onnxruntime_objc)
+#if canImport(onnxruntime_training_objc) || canImport(onnxruntime_objc)
+#if canImport(onnxruntime_training_objc)
+import onnxruntime_training_objc
+#else
 import onnxruntime_objc
+#endif
+
+public enum RVCV2InferenceRuntimeAvailability {
+    public static let isAvailable = true
+}
 
 /// Runs the exported RVC v2 generator ONNX graph with the speaker vector learned on-device.
 public actor RVCV2ONNXInferenceSession {
