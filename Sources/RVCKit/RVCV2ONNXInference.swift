@@ -771,6 +771,20 @@ public struct RVCV2ModelBundle: Sendable {
               manifest.segmentSamples.isMultiple(of: manifest.hopLength) else {
             throw RVCError.unsupportedModel("RVC v2 bundle metadata is invalid or unsupported.")
         }
+        // bundle.json is user-supplied input. Reject paths before resolving them so
+        // a crafted manifest cannot escape the selected model directory.
+        let modelFilenames = [
+            manifest.inferenceModel,
+            manifest.speakerEmbeddingInitial,
+            manifest.featureModels.hubert,
+            manifest.featureModels.rmvpeMel,
+            manifest.featureModels.rmvpeNetwork,
+            manifest.featureModels.spectrogram
+        ]
+        guard modelFilenames.allSatisfy(Self.isSafeBundleFilename) else {
+            throw RVCError.unsupportedModel("RVC v2 bundle contains an invalid model filename.")
+        }
+
         let featureDirectory = directory
         let inference = directory.appendingPathComponent(manifest.inferenceModel)
         let hubert = featureDirectory.appendingPathComponent(manifest.featureModels.hubert)
@@ -801,6 +815,15 @@ public struct RVCV2ModelBundle: Sendable {
         self.speakerEmbeddingURL = embedding
         let indexURL = directory.appendingPathComponent("retrieval_index.rvcidx")
         self.retrievalIndexURL = FileManager.default.fileExists(atPath: indexURL.path) ? indexURL : nil
+    }
+
+    private static func isSafeBundleFilename(_ name: String) -> Bool {
+        !name.isEmpty &&
+        name != "." &&
+        name != ".." &&
+        !name.contains("/") &&
+        !name.contains("\\\\") &&
+        URL(fileURLWithPath: name).lastPathComponent == name
     }
 
     public func loadSpeakerEmbedding() throws -> [Float] {
