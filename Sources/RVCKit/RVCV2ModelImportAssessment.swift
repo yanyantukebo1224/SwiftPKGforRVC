@@ -1,8 +1,7 @@
 import Foundation
 
-/// A preflight result for files dropped into an RVCKit model-import screen.
-/// This deliberately distinguishes a portable RVC checkpoint from an executable
-/// RVCKit bundle: a .pth file is not an ONNX model and cannot be run by ORT directly.
+/// A preflight result for files dropped into an RVCKit's model-import screen.
+/// A standard .pth checkpoint is an export input, not an executable ONNX bundle.
 public struct RVCV2ModelImportAssessment: Sendable, Equatable {
     public enum Kind: String, Sendable {
         case ready
@@ -27,7 +26,8 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
         self.message = message
     }
 
-    /// Inspects a local file or extracted model directory without loading model weights.
+    /// Inspects the bundle manifest and every model path it references.
+    /// Only flat filenames are accepted; bundle metadata cannot escape its directory.
     public static func inspect(_ url: URL) -> RVCV2ModelImportAssessment {
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
@@ -40,30 +40,73 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
         }
 
         if isDirectory.boolValue {
-            let required = [
-                "bundle.json",
-                "rvc_v2_inference.onnx",
-                "hubert_v2_int8.onnx",
-                "rmvpe_mel.onnx",
-                "rmvpe_e2e.onnx",
-                "rvc_spectrogram.onnx",
-                "speaker_embedding_initial.f32"
-            ]
-            let missing = required.filter {
-                !fm.fileExists(atPath: url.appendingPathComponent($0).path)
+            let manifestURL = url.appendingPathComponent("bundle.json")
+            guard let data = try? Data(contentsOf: manifestURL),
+                  let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return .init(
+                    sourceURL: url,
+                    kind: .incompleteBundle,
+                    missingFiles: ["valid bundle.json"],
+                    message: "The selected folder does not contain a readable RVCKit bundle manifest."
+                )
             }
+
+            guard manifest["format"] as? String == "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
+                  (manifest["format_version"] as? NSNumber)?.intValue == 1 else {
+                return .init(
+                    sourceURL: url,
+                    kind: .unsupported,
+                    message: "The bundle manifest format or version is not supported."
+                )
+            }
+
+            guard let inference = manifest["inference_model"] as? String,
+                  let embedding = manifest["speaker_embedding_initial"] as? String,
+                  let features = manifest["feature_models"] as? [String: String],
+                  ["hubert", "rmvpe_mel", "rmvpe_network", "spectrogram"].allSatisfy({ features[$0] != nil }) else {
+                return .init(
+                    sourceURL: url,
+                    kind: .incompleteBundle,
+                    missingFiles: ["valid model paths in bundle.json"],
+                    message: "The bundle manifest is missing required model entries."
+                )
+            }
+
+            let required = [inference, embedding] + [
+                features["hubert"]!,
+                features["rmvpe_mel"]!,
+                features["rmvpe_network"]!,
+                features["spectrogram"]!
+            ]
+            let unsafePaths = required.filter { name in
+                name.isEmpty || name == "." || name == ".." ||
+                name.contains("/") || name.contains("\\") ||
+                URL(fileURLWithPath: name).lastPathComponent != name
+            }
+            guard unsafePaths.isEmpty else {
+                return .init(
+                    sourceURL: url,
+                    kind: .unsupported,
+                    message: "The bundle manifest contains an invalid model path."
+                )
+            }
+
+            let missing = Array(Set(required.filter {
+                !fm.fileExists(atPath: url.appendingPathComponent($0).path)
+            })).sorted()
             guard missing.isEmpty else {
                 return .init(
                     sourceURL: url,
                     kind: .incompleteBundle,
                     missingFiles: missing,
-                    message: "This folder is not a complete RVCKit inference bundle. Add the missing files or import the complete inference artifact."
+                    message: "This folder is missing one or more model files referenced by bundle.json."
                 )
             }
+
             return .init(
                 sourceURL: url,
                 kind: .ready,
-                message: "The required RVCKit inference files are present. Runtime availability and model compatibility are checked when the bundle is loaded."
+                message: "All model files referenced by bundle.json are present. Runtime and tensor compatibility are checked when the bundle is loaded."
             )
         }
 
