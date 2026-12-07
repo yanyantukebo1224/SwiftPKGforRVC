@@ -33,6 +33,22 @@ final class RVCV2ModelImportTests: XCTestCase {
         XCTAssertTrue(RVCV2BundlePathSafety.isSafeFilename("rvc_v2_inference.onnx"))
     }
 
+    func testPitchTrackAlignmentTruncatesExcessTail() throws {
+        let aligned = try RVCV2FeatureAlignment.alignPitchTrack([100, 120, 140, 160], to: 3)
+        XCTAssertEqual(aligned, [100, 120, 140])
+    }
+
+    func testPitchTrackAlignmentExtendsWithLastEstimate() throws {
+        let aligned = try RVCV2FeatureAlignment.alignPitchTrack([100, 120, 140], to: 5)
+        XCTAssertEqual(aligned, [100, 120, 140, 140, 140])
+    }
+
+    func testPitchTrackAlignmentRejectsEmptyOrInvalidInput() {
+        XCTAssertThrowsError(try RVCV2FeatureAlignment.alignPitchTrack([], to: 4))
+        XCTAssertThrowsError(try RVCV2FeatureAlignment.alignPitchTrack([100, .nan], to: 2))
+        XCTAssertThrowsError(try RVCV2FeatureAlignment.alignPitchTrack([100], to: 0))
+    }
+
     func testRecognizesStandardPTHAsConversionInputNotRunnableModel() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
