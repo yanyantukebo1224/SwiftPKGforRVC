@@ -8,6 +8,11 @@ final class RVCV2ModelImportTests: XCTestCase {
             "format_version": 1,
             "sample_rate": 40_000,
             "hop_length": 400,
+            "feature_dimension": 768,
+            "speaker_embedding_dimension": 256,
+            "latent_channels": 192,
+            "spectrogram_channels": 1025,
+            "segment_samples": 12_800,
             "inference_model": "rvc_v2_inference.onnx",
             "speaker_embedding_initial": "speaker_embedding_initial.f32",
             "feature_models": [
@@ -67,6 +72,25 @@ final class RVCV2ModelImportTests: XCTestCase {
         XCTAssertEqual(result.kind, .ready)
         XCTAssertTrue(result.canLoadForInference)
         XCTAssertTrue(result.missingFiles.isEmpty)
+    }
+
+    func testRejectsInvalidAudioMetadataBeforeMarkingBundleReady() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeBundleManifest(to: root)
+        let manifestURL = root.appendingPathComponent("bundle.json")
+        var manifest = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any]
+        )
+        manifest["segment_samples"] = 12_801
+        try JSONSerialization.data(withJSONObject: manifest)
+            .write(to: manifestURL)
+
+        let result = RVCV2ModelImportAssessment.inspect(root)
+        XCTAssertEqual(result.kind, .incompleteBundle)
+        XCTAssertFalse(result.canLoadForInference)
     }
 
     func testRejectsManifestPathTraversal() throws {
