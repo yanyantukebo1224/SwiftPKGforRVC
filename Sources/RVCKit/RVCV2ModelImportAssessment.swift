@@ -136,6 +136,7 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
             let emptyFiles = required.filter { name in
                 let fileURL = url.appendingPathComponent(name)
                 guard let attributes = try? fm.attributesOfItem(atPath: fileURL.path),
+                      attributes[.type] as? FileAttributeType == .typeRegular,
                       let size = attributes[.size] as? NSNumber else { return true }
                 return size.int64Value <= 0
             }
@@ -149,9 +150,14 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
             }
 
             let embeddingURL = url.appendingPathComponent(embedding)
-            let expectedEmbeddingBytes = speakerDimension * MemoryLayout<Float>.stride
-            let embeddingBytes = (try? fm.attributesOfItem(atPath: embeddingURL.path)[.size] as? NSNumber)?.intValue ?? 0
-            guard embeddingBytes == expectedEmbeddingBytes else {
+            let (expectedEmbeddingBytes, embeddingSizeOverflow) =
+                speakerDimension.multipliedReportingOverflow(by: MemoryLayout<Float>.stride)
+            let embeddingAttributes = try? fm.attributesOfItem(atPath: embeddingURL.path)
+            let embeddingBytes = embeddingAttributes?[.size] as? NSNumber
+            guard !embeddingSizeOverflow,
+                  embeddingAttributes?[.type] as? FileAttributeType == .typeRegular,
+                  let embeddingBytes,
+                  embeddingBytes.intValue == expectedEmbeddingBytes else {
                 return .init(
                     sourceURL: url,
                     kind: .incompleteBundle,
