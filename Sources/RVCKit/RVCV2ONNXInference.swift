@@ -210,16 +210,26 @@ public actor RVCV2ONNXInferenceSession {
         guard let waveform = result["waveform"] else {
             throw RVCError.inferenceFailed("RVC v2 generator did not return waveform.")
         }
+        let waveformShape = try waveform.tensorTypeAndShapeInfo().shape.map(\\.intValue)
+        guard waveformShape.count == 3,
+              waveformShape[0] == 1,
+              waveformShape[1] == 1,
+              waveformShape[2] > 0 else {
+            throw RVCError.inferenceFailed("RVC v2 waveform output must have shape [1, 1, samples].")
+        }
         let tensor = try waveform.tensorData()
-        guard tensor.length >= MemoryLayout<Float>.size,
-              tensor.length.isMultiple(of: MemoryLayout<Float>.size) else {
-            throw RVCError.inferenceFailed("RVC v2 waveform output is empty or malformed.")
+        let expectedBytes = waveformShape.reduce(1, *) * MemoryLayout<Float>.stride
+        guard tensor.length == expectedBytes else {
+            throw RVCError.inferenceFailed("RVC v2 waveform tensor byte count does not match its shape.")
         }
         let pointer = tensor.bytes.assumingMemoryBound(to: Float.self)
         let samples = Array(UnsafeBufferPointer(
             start: pointer,
-            count: tensor.length / MemoryLayout<Float>.size
+            count: waveformShape[2]
         ))
+        guard samples.allSatisfy(\\.isFinite) else {
+            throw RVCError.inferenceFailed("RVC v2 waveform contains non-finite samples.")
+        }
         return try RVCAudioChunk(samples: samples, sampleRate: sampleRate)
     }
 
