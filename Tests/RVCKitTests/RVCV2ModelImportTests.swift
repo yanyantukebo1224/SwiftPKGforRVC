@@ -26,6 +26,13 @@ final class RVCV2ModelImportTests: XCTestCase {
         try data.write(to: root.appendingPathComponent("bundle.json"))
     }
 
+    func testBundlePathSafetyRejectsTraversalAndSeparators() {
+        XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("../outside.onnx"))
+        XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("nested/model.onnx"))
+        XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("nested\\\\model.onnx"))
+        XCTAssertTrue(RVCV2BundlePathSafety.isSafeFilename("rvc_v2_inference.onnx"))
+    }
+
     func testRecognizesStandardPTHAsConversionInputNotRunnableModel() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
