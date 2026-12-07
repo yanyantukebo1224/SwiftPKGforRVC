@@ -32,7 +32,8 @@ struct ContentView: View {
     @State private var player: AVAudioPlayer?
 
     private var allowedPickerTypes: [UTType] {
-        pickerPurpose == .model ? [.folder] : [.audio]
+        if case .model = pickerPurpose { return [.folder] }
+        return [.audio]
     }
 
     var body: some View {
@@ -233,7 +234,7 @@ struct ContentView: View {
         do {
             let bundle = try RVCV2ModelBundle(directory: modelURL)
             let pipeline = try bundle.makeConversionPipeline()
-            let backend = try pipeline.makeRealtimeBackend()
+            let backend = try pipeline.makeRealtimeBackend(semitoneShift: semitoneShift)
             let session = try RVCRealtimeSession(backend: backend, onError: { message in
                 Task { @MainActor in self.status = "リアルタイム変換エラー: \(message)" }
             })
