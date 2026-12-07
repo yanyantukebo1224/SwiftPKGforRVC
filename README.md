@@ -18,6 +18,9 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 - RVC's 768-D HuBERT alignment with upstream nearest-neighbor 2x frame repeat, F0 semitone shift, and 1...255 coarse-F0 mel encoding.
 - RVCV2ModelBundle validation and a factory for a complete conversion pipeline.
 - AVFoundation audio-file import to mono Float32 and 32-bit PCM WAV export.
+- Security-scoped, coordinated iPad Files import for model folders and audio files, using one shared file-picker presentation.
+- Microphone-to-converter-to-speaker realtime session API with bounded input buffering and overlapping conversion windows.
+- Lightweight 768-D HuBERT feature-adapter training with checkpoint persistence and automatic loading by the RVC v2 conversion pipeline.
 - A Swift Playgrounds iPad demo for model-folder import, audio selection, offline conversion, playback, and sharing.
 - Import preflight API distinguishing ready RVCKit bundles, standard .pth checkpoints requiring conversion, standalone ONNX files, and legacy FAISS .index files.
 - Existing standard RVC v2 F0 .pth checkpoint conversion utility.
@@ -77,6 +80,14 @@ The workflow publishes:
 
 The generator is converted to FP16 weights with FP32 I/O where supported, with FP32 fallback. HuBERT is dynamically quantized to INT8. No personal voice recording is uploaded by this model-export workflow.
 
+## Realtime conversion and lightweight adaptation
+
+The Swift Playgrounds demo now exposes microphone conversion and feature-adaptation controls. Realtime conversion uses `RVCRealtimeSession`, `RVCRealtimeConversionBackend`, and `RVCRealtimeConverterAdapter`. A backend receives short windows with overlap; the session trims the repeated context before scheduling output. `RVCV2ConversionPipeline.makeRealtimeBackend()` provides an ONNX-backed adapter when the ONNX runtime is linked. A native MLX backend is a separate pending integration milestone.
+
+For lightweight adaptation, record the source and target with the same spoken content, import both files, and run **話者適応を学習**. The trained `speaker_feature_adapter.json` is saved in the imported model folder and is picked up by subsequent conversions. This feature transforms 768-D content features; it does not retrain the RVC generator or discriminator.
+
+See [Realtime conversion](Docs/RVC_REALTIME.md) and [On-device training](Docs/ON_DEVICE_TRAINING.md).
+
 ## Offline inference
 
     let model = try RVCV2ModelBundle(directory: bundleDirectory)
@@ -93,7 +104,9 @@ HuBERT input is 16 kHz mono. Its 768-dimensional output is aligned to RVC's 100 
 - Direct .pth-to-ONNX conversion on iPad is not implemented.
 - Full RVC GAN training is delegated to upstream RVC on a suitable Mac/PC environment; it is not performed on iPad.
 - The iPad's separate low-memory adaptation mode is not full GAN training.
-- Real-time microphone-to-speaker streaming and output scheduling are not implemented yet. The current iPad demo is whole-file offline conversion.
+- The realtime coordinator and iPad controls are implemented, but actual realtime use still depends on a working conversion backend. The included adapter currently wraps the ONNX pipeline; it does not yet wrap an MLX-native RVC model.
+- The iPad feature-adaptation trainer updates a small 768-D affine HuBERT feature adapter. It is not full RVC GAN training and is distinct from the existing 256-D ONNX speaker-embedding trainer.
+- MLX-native RVC inference/training has not yet been integrated into RVCKit. The MLX reference fork's iOS package currently depends on a local Vendor/mlx-swift path absent from its repository tree, and the fork has no project license file; its RVC implementation therefore needs a clean, license-compatible integration rather than blind source copying.
 - The standard portable .pth export path for the low-memory adapted speaker vector is not implemented.
 
 ## Development
