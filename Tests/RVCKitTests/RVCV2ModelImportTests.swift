@@ -77,6 +77,13 @@ final class RVCV2ModelImportTests: XCTestCase {
         let manifest: [String: Any] = [
             "format": "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
             "format_version": 1,
+            "sample_rate": 40_000,
+            "hop_length": 400,
+            "feature_dimension": 768,
+            "speaker_embedding_dimension": 256,
+            "latent_channels": 192,
+            "spectrogram_channels": 1025,
+            "segment_samples": 12_800,
             "inference_model": "../outside.onnx",
             "speaker_embedding_initial": "speaker_embedding_initial.f32",
             "feature_models": [
@@ -91,5 +98,6 @@ final class RVCV2ModelImportTests: XCTestCase {
 
         let result = RVCV2ModelImportAssessment.inspect(root)
         XCTAssertEqual(result.kind, .unsupported)
+        XCTAssertThrowsError(try RVCV2ModelBundle(directory: root))
     }
 }
