@@ -75,6 +75,24 @@ public enum RVCV2FeatureAlignment {
         }
         return try RVCTensor(shape: [1, outputFrames, dimensions], values: output)
     }
+
+    /// Aligns an RMVPE track to the 100 Hz HuBERT-derived generator timeline.
+    /// Length differences are normally caused by STFT/encoder boundary rounding.
+    /// Truncation removes excess tail frames; extension repeats the final estimate
+    /// instead of inserting artificial unvoiced frames into a voiced tail.
+    public static func alignPitchTrack(_ frequencies: [Float], to frameCount: Int) throws -> [Float] {
+        guard frameCount > 0, !frequencies.isEmpty,
+              frequencies.allSatisfy({ $0.isFinite && $0 >= 0 }) else {
+            throw RVCError.invalidAudioBuffer
+        }
+        if frequencies.count >= frameCount {
+            return Array(frequencies.prefix(frameCount))
+        }
+        return frequencies + Array(
+            repeating: frequencies[frequencies.count - 1],
+            count: frameCount - frequencies.count
+        )
+    }
 }
 
 /// Whole-track F0 estimator used by the RVC v2 conversion and training paths.
@@ -940,13 +958,14 @@ public struct RVCV2ConversionPipeline: Sendable {
         guard content.shape.count == 3, content.shape[0] == 1 else {
             throw RVCError.inferenceFailed("HuBERT content features have invalid dimensions.")
         }
-        var frequencies = try await pitchTrackEstimator.estimateTrack(samples: source16k, sampleRate: 16_000)
-        let frameCount = content.shape[1]
-        if frequencies.count > frameCount {
-            frequencies = Array(frequencies.prefix(frameCount))
-        } else if frequencies.count < frameCount {
-            frequencies.append(contentsOf: repeatElement(0, count: frameCount - frequencies.count))
-        }
+        let estimatedFrequencies = try await pitchTrackEstimator.estimateTrack(
+            samples: source16k,
+            sampleRate: 16_000
+        )
+        let frequencies = try RVCV2FeatureAlignment.alignPitchTrack(
+            estimatedFrequencies,
+            to: content.shape[1]
+        )
         let pitch = try RVCV2PitchTrack(frequencies: frequencies, semitoneShift: semitoneShift)
         let alignedContent: RVCTensor
         if let retrievalIndex, indexRate > 0 {
