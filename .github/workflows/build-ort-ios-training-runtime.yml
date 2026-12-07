@@ -2,6 +2,12 @@ name: Build ONNX Runtime iOS training framework
 
 'on':
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-ort-ios-training-runtime.yml'
+      - 'Tools/onnxruntime-ios-training-settings.json'
+      - 'Tools/RuntimePackaging/update_package_manifest.py'
 
 permissions:
   contents: write
@@ -33,7 +39,7 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
-      - name: Build training-enabled iOS framework and Objective-C pods
+      - name: Build training-enabled iOS framework and Objective-C bindings
         working-directory: .work/onnxruntime
         run: |
           python3 tools/ci_build/github/apple/build_and_assemble_apple_pods.py \
@@ -44,26 +50,26 @@ jobs:
             --build-apple-framework-arg=--variant \
             --build-apple-framework-arg=Training
 
-      - name: Archive the assembled Training CocoaPods frameworks for SwiftPM
-        working-directory: dist/onnxruntime-training-pods
+      - name: Prepare SwiftPM XCFramework and matching Objective-C sources
         run: |
-          test -d onnxruntime-training-c
-          test -d onnxruntime-training-objc
-          zip -qr onnxruntime-training-c-1.24.2.zip onnxruntime-training-c
-          zip -qr onnxruntime-training-objc-1.24.2.zip onnxruntime-training-objc
-
-      - name: Verify SwiftPM-compatible training XCFramework archives
-        id: archives
-        run: |
-          C_ARCHIVE="dist/onnxruntime-training-pods/onnxruntime-training-c-1.24.2.zip"
-          OBJC_ARCHIVE="dist/onnxruntime-training-pods/onnxruntime-training-objc-1.24.2.zip"
-          test -f "$C_ARCHIVE"
-          test -f "$OBJC_ARCHIVE"
-          unzip -Z1 "$C_ARCHIVE" | grep -Fq '.xcframework/Info.plist'
-          unzip -Z1 "$OBJC_ARCHIVE" | grep -Fq '.xcframework/Info.plist'
-          unzip -Z1 "$OBJC_ARCHIVE" | grep -Eqi 'ORTTrainingSession\.h|ORTCheckpoint\.h'
-          echo "c_archive=$C_ARCHIVE" >> "$GITHUB_OUTPUT"
-          echo "objc_archive=$OBJC_ARCHIVE" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          C_POD="$GITHUB_WORKSPACE/dist/onnxruntime-training-pods/onnxruntime-training-c"
+          test -d "$C_POD"
+          FRAMEWORK="$(find "$C_POD" -type d -name '*.xcframework' -print -quit)"
+          test -n "$FRAMEWORK"
+          mkdir -p "$GITHUB_WORKSPACE/dist/swiftpm" "$GITHUB_WORKSPACE/Vendor"
+          ditto "$FRAMEWORK" "$GITHUB_WORKSPACE/dist/swiftpm/onnxruntime.xcframework"
+          (cd "$GITHUB_WORKSPACE/dist/swiftpm" && zip -qr "$GITHUB_WORKSPACE/dist/onnxruntime-training-c-1.24.2.zip" onnxruntime.xcframework)
+          rsync -a \
+            --exclude 'test/' \
+            --exclude 'docs/' \
+            --exclude 'ReadMe.md' \
+            --exclude 'format_objc.sh' \
+            "$GITHUB_WORKSPACE/.work/onnxruntime/objectivec/" \
+            "$GITHUB_WORKSPACE/Vendor/ONNXRuntimeObjectiveC/"
+          test -f "$GITHUB_WORKSPACE/Vendor/ONNXRuntimeObjectiveC/ort_training_session.mm"
+          test -f "$GITHUB_WORKSPACE/Vendor/ONNXRuntimeObjectiveC/ort_checkpoint.mm"
+          unzip -Z1 "$GITHUB_WORKSPACE/dist/onnxruntime-training-c-1.24.2.zip" | grep -Fxq 'onnxruntime.xcframework/Info.plist'
 
       - name: Publish immutable runtime release
         env:
@@ -71,28 +77,26 @@ jobs:
         run: |
           TAG="ort-training-1.24.2-${GITHUB_SHA:0:7}-${GITHUB_RUN_ID}"
           gh release create "$TAG" \
-            "${{ steps.archives.outputs.c_archive }}" \
-            "${{ steps.archives.outputs.objc_archive }}" \
+            "dist/onnxruntime-training-c-1.24.2.zip" \
             --target "$GITHUB_SHA" \
             --title "ONNX Runtime iOS training 1.24.2 ($GITHUB_RUN_ID)" \
-            --notes "Training-enabled iOS arm64 XCFrameworks built from Microsoft ONNX Runtime v1.24.2. Includes the CoreML execution provider for inference."
+            --notes "Training-enabled iOS arm64 XCFramework built from Microsoft ONNX Runtime v1.24.2 with CoreML enabled. Objective-C bindings are vendored from the matching source revision in this repository."
           echo "ORT_RUNTIME_TAG=$TAG" >> "$GITHUB_ENV"
 
       - name: Activate ONNX Runtime in Swift Package Manager
         run: |
           python3 Tools/RuntimePackaging/update_package_manifest.py \
             --tag "$ORT_RUNTIME_TAG" \
-            --c-archive "${{ steps.archives.outputs.c_archive }}" \
-            --objc-archive "${{ steps.archives.outputs.objc_archive }}"
+            --c-archive "dist/onnxruntime-training-c-1.24.2.zip"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Package.swift
-          git commit -m "Activate ONNX Runtime iOS training SPM binaries"
+          git add Package.swift Vendor/ONNXRuntimeObjectiveC
+          git commit -m "Activate ONNX Runtime iOS training SwiftPM runtime"
           git push
 
       - uses: actions/upload-artifact@v4
         with:
           name: onnxruntime-ios-training-1.24.2
-          path: dist/onnxruntime-training-pods/*.zip
+          path: dist/onnxruntime-training-c-1.24.2.zip
           if-no-files-found: error
           retention-days: 30
