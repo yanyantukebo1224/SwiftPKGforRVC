@@ -2,6 +2,25 @@ import XCTest
 @testable import RVCKit
 
 final class RVCV2ModelImportTests: XCTestCase {
+    private func writeBundleManifest(to root: URL) throws {
+        let manifest: [String: Any] = [
+            "format": "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
+            "format_version": 1,
+            "sample_rate": 40_000,
+            "hop_length": 400,
+            "inference_model": "rvc_v2_inference.onnx",
+            "speaker_embedding_initial": "speaker_embedding_initial.f32",
+            "feature_models": [
+                "hubert": "hubert_v2_int8.onnx",
+                "rmvpe_mel": "rmvpe_mel.onnx",
+                "rmvpe_network": "rmvpe_e2e.onnx",
+                "spectrogram": "rvc_spectrogram.onnx"
+            ]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: manifest)
+        try data.write(to: root.appendingPathComponent("bundle.json"))
+    }
+
     func testRecognizesStandardPTHAsConversionInputNotRunnableModel() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -16,12 +35,12 @@ final class RVCV2ModelImportTests: XCTestCase {
         XCTAssertTrue(result.message.contains("On-device .pth-to-ONNX conversion is not supported yet"))
     }
 
-    func testDetectsIncompleteBundleAndListsMissingFiles() throws {
+    func testDetectsIncompleteBundleFromManifestReferences() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        try Data("{}".utf8).write(to: root.appendingPathComponent("bundle.json"))
+        try writeBundleManifest(to: root)
 
         let result = RVCV2ModelImportAssessment.inspect(root)
         XCTAssertEqual(result.kind, .incompleteBundle)
@@ -34,8 +53,9 @@ final class RVCV2ModelImportTests: XCTestCase {
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
+        try writeBundleManifest(to: root)
         let files = [
-            "bundle.json", "rvc_v2_inference.onnx", "hubert_v2_int8.onnx",
+            "rvc_v2_inference.onnx", "hubert_v2_int8.onnx",
             "rmvpe_mel.onnx", "rmvpe_e2e.onnx", "rvc_spectrogram.onnx",
             "speaker_embedding_initial.f32"
         ]
@@ -47,5 +67,29 @@ final class RVCV2ModelImportTests: XCTestCase {
         XCTAssertEqual(result.kind, .ready)
         XCTAssertTrue(result.canLoadForInference)
         XCTAssertTrue(result.missingFiles.isEmpty)
+    }
+
+    func testRejectsManifestPathTraversal() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifest: [String: Any] = [
+            "format": "SwiftPKGforRVC.RVCv2SpeakerAdaptation",
+            "format_version": 1,
+            "inference_model": "../outside.onnx",
+            "speaker_embedding_initial": "speaker_embedding_initial.f32",
+            "feature_models": [
+                "hubert": "hubert_v2_int8.onnx",
+                "rmvpe_mel": "rmvpe_mel.onnx",
+                "rmvpe_network": "rmvpe_e2e.onnx",
+                "spectrogram": "rvc_spectrogram.onnx"
+            ]
+        ]
+        try JSONSerialization.data(withJSONObject: manifest)
+            .write(to: root.appendingPathComponent("bundle.json"))
+
+        let result = RVCV2ModelImportAssessment.inspect(root)
+        XCTAssertEqual(result.kind, .unsupported)
     }
 }
