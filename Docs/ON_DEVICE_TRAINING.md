@@ -33,7 +33,7 @@ ONNX Runtime inference and ONNX Runtime Training are different runtimes. An infe
 This is a real on-device optimization task, but it is not equivalent to training a complete RVC GAN from scratch.
 
 ### Stage D — MLX migration and expanded RVC training
-The MLX-native training backend is not yet connected to RVCKit. The current lightweight feature adapter is a functional on-device learning path but is not implemented with MLX. The next MLX step is to integrate the official mlx-swift runtime and implement a compatible differentiable RVC feature/speaker adaptation module, then validate it on a physical iPad.
+The lightweight feature-adaptation trainer now uses MLX autograd and the official mlx-swift package. Full MLX-native RVC generator/discriminator training is still not connected. The next MLX step is to implement the complete RVC model and a compatible differentiable training path, then validate it on a physical iPad.
 
 
 A full RVC training path additionally needs compatible forward and backward training graphs, optimizer state, discriminator and feature losses, and checkpoint conversion. Generator, posterior encoder, flow, and discriminator must have matching tensor contracts. This is a later milestone after a small training run can be saved and resumed reliably.
