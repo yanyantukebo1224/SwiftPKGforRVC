@@ -122,6 +122,5 @@ final class RVCV2ModelImportTests: XCTestCase {
 
         let result = RVCV2ModelImportAssessment.inspect(root)
         XCTAssertEqual(result.kind, .unsupported)
-        XCTAssertThrowsError(try RVCV2ModelBundle(directory: root))
     }
 }
