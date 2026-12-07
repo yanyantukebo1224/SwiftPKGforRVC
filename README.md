@@ -111,7 +111,7 @@ HuBERT input is 16 kHz mono. Its 768-dimensional output is aligned to RVC's 100 
 
 ## Development
 
-On a Mac with Swift 6.3 or later:
+On macOS 14 or later with Swift 6.3 or later:
 
     swift build
     swift test
