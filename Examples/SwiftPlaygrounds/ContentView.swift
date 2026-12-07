@@ -235,7 +235,7 @@ struct ContentView: View {
             let pipeline = try bundle.makeConversionPipeline()
             let backend = try pipeline.makeRealtimeBackend()
             let session = try RVCRealtimeSession(backend: backend, onError: { message in
-                Task { @MainActor in status = "リアルタイム変換エラー: \(message)" }
+                Task { @MainActor in self.status = "リアルタイム変換エラー: \(message)" }
             })
             try await session.start()
             realtimeSession = session
