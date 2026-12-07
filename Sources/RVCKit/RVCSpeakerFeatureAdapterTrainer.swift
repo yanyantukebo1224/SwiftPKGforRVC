@@ -27,8 +27,12 @@ public struct RVCSpeakerFeatureTrainingReport: Sendable, Equatable {
 public struct RVCSpeakerFeatureAdapterTrainer: Sendable {
     public private(set) var adapter: RVCSpeakerFeatureAdapter
 
-    public init(adapter: RVCSpeakerFeatureAdapter = try! RVCSpeakerFeatureAdapter(featureDimension: 768)) {
+    public init(adapter: RVCSpeakerFeatureAdapter) {
         self.adapter = adapter
+    }
+
+    public init() throws {
+        self.adapter = try RVCSpeakerFeatureAdapter(featureDimension: 768)
     }
 
     public mutating func train(
