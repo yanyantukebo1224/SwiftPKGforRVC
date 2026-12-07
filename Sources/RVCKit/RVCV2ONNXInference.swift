@@ -822,7 +822,7 @@ public struct RVCV2ModelBundle: Sendable {
         name != "." &&
         name != ".." &&
         !name.contains("/") &&
-        !name.contains("\\\\") &&
+        !name.contains("\\") &&
         URL(fileURLWithPath: name).lastPathComponent == name
     }
 
