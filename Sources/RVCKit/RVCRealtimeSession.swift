@@ -113,6 +113,7 @@ public actor RVCRealtimeSession {
     private var pending: [Float] = []
     private var worker: Task<Void, Never>?
     private var running = false
+    private var hasStarted = false
     private var emittedFirstWindow = false
     private let onError: (@Sendable (String) -> Void)?
 
@@ -142,6 +143,10 @@ public actor RVCRealtimeSession {
 
     public func start() throws {
         guard !running else { return }
+        guard !hasStarted else {
+            throw RVCError.invalidConfiguration("A realtime session can only be started once. Create a new session to restart.")
+        }
+        hasStarted = true
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
