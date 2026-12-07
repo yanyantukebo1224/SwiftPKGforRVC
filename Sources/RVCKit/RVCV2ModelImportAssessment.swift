@@ -131,10 +131,39 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
                 )
             }
 
+            // Presence alone is not enough: reject empty model files and malformed
+            // speaker vectors before the UI marks an import as ready.
+            let emptyFiles = required.filter { name in
+                let fileURL = url.appendingPathComponent(name)
+                guard let attributes = try? fm.attributesOfItem(atPath: fileURL.path),
+                      let size = attributes[.size] as? NSNumber else { return true }
+                return size.int64Value <= 0
+            }
+            guard emptyFiles.isEmpty else {
+                return .init(
+                    sourceURL: url,
+                    kind: .incompleteBundle,
+                    missingFiles: emptyFiles.sorted(),
+                    message: "One or more model files are empty or unreadable."
+                )
+            }
+
+            let embeddingURL = url.appendingPathComponent(embedding)
+            let expectedEmbeddingBytes = speakerDimension * MemoryLayout<Float>.stride
+            let embeddingBytes = (try? fm.attributesOfItem(atPath: embeddingURL.path)[.size] as? NSNumber)?.intValue ?? 0
+            guard embeddingBytes == expectedEmbeddingBytes else {
+                return .init(
+                    sourceURL: url,
+                    kind: .incompleteBundle,
+                    missingFiles: [embedding],
+                    message: "The initial speaker embedding has an invalid byte length for the declared dimension."
+                )
+            }
+
             return .init(
                 sourceURL: url,
                 kind: .ready,
-                message: "All model files referenced by bundle.json are present. Runtime and tensor compatibility are checked when the bundle is loaded."
+                message: "All model files are present and non-empty, and the speaker embedding size is valid. ONNX graph and runtime compatibility are checked when the bundle is loaded."
             )
         }
 
