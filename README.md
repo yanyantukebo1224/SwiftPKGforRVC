@@ -20,7 +20,7 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 - AVFoundation audio-file import to mono Float32 and 32-bit PCM WAV export.
 - Security-scoped, coordinated iPad Files import for model folders and audio files, using one shared file-picker presentation.
 - Microphone-to-converter-to-speaker realtime session API with bounded input buffering and overlapping conversion windows.
-- Lightweight 768-D HuBERT feature-adapter training with checkpoint persistence and automatic loading by the RVC v2 conversion pipeline.
+- MLX-autograd training for a lightweight 768-D HuBERT feature adapter, with checkpoint persistence and automatic loading by the RVC v2 conversion pipeline.
 - A Swift Playgrounds iPad demo for model-folder import, audio selection, offline conversion, playback, and sharing.
 - Import preflight API distinguishing ready RVCKit bundles, standard .pth checkpoints requiring conversion, standalone ONNX files, and legacy FAISS .index files.
 - Existing standard RVC v2 F0 .pth checkpoint conversion utility.
@@ -106,12 +106,12 @@ HuBERT input is 16 kHz mono. Its 768-dimensional output is aligned to RVC's 100 
 - The iPad's separate low-memory adaptation mode is not full GAN training.
 - The realtime coordinator and iPad controls are implemented, but actual realtime use still depends on a working conversion backend. The included adapter currently wraps the ONNX pipeline; it does not yet wrap an MLX-native RVC model.
 - The iPad feature-adaptation trainer updates a small 768-D affine HuBERT feature adapter. It is not full RVC GAN training and is distinct from the existing 256-D ONNX speaker-embedding trainer.
-- MLX-native RVC inference/training has not yet been integrated into RVCKit. The MLX reference fork's iOS package currently depends on a local Vendor/mlx-swift path absent from its repository tree, and the fork has no project license file; its RVC implementation therefore needs a clean, license-compatible integration rather than blind source copying.
+- Full MLX-native RVC inference and full generator/discriminator GAN training are not yet integrated. MLX is now used for the lightweight feature-adapter autograd trainer. The MLX reference fork's iOS package currently depends on a local Vendor/mlx-swift path absent from its repository tree, and the fork has no project license file; its RVC implementation therefore needs a clean, license-compatible integration rather than blind source copying.
 - The standard portable .pth export path for the low-memory adapted speaker vector is not implemented.
 
 ## Development
 
-On a Mac with Swift 6:
+On a Mac with Swift 6.3 or later:
 
     swift build
     swift test
