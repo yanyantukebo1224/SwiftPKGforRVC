@@ -16,6 +16,23 @@ import torch
 import torch.nn as nn
 
 
+def require_flat_file(root: Path, filename: str, label: str) -> Path:
+    """Resolve a bundle asset without allowing paths outside its root."""
+    if (
+        not isinstance(filename, str)
+        or not filename
+        or filename in {".", ".."}
+        or "/" in filename
+        or "\\" in filename
+        or Path(filename).name != filename
+    ):
+        raise ValueError(f"Invalid {label} filename in feature bundle: {filename!r}")
+    path = root / filename
+    if not path.is_file() or path.stat().st_size <= 0:
+        raise FileNotFoundError(f"Missing or empty {label} file: {path}")
+    return path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rvc-root", type=Path, required=True)
@@ -35,7 +52,6 @@ def main() -> None:
         raise ValueError("Only RVC v2 F0 checkpoints are supported by this exporter.")
     config_json = json.loads(args.config.read_text())
     data_cfg = config_json["data"]
-    model_cfg = config_json["model"]
     model_config = list(checkpoint["config"])
     weight = checkpoint["weight"]
     speaker_count = int(weight["emb_g.weight"].shape[0])
@@ -49,6 +65,10 @@ def main() -> None:
     hop_length = int(data_cfg["hop_length"])
     filter_length = int(data_cfg["filter_length"])
     segment_samples = int(config_json["train"]["segment_size"])
+    if hop_length <= 0 or filter_length <= 0 or filter_length % 2:
+        raise ValueError("Config hop_length and even filter_length must be positive.")
+    if segment_samples <= 0 or segment_samples % hop_length:
+        raise ValueError("Training segment_size must be positive and divisible by hop_length.")
     frames = segment_samples // hop_length
     spec_channels = filter_length // 2 + 1
 
@@ -87,16 +107,19 @@ def main() -> None:
     if int(feature_manifest["sample_rate"]) != sample_rate:
         raise ValueError("Feature bundle sample rate does not match the imported RVC checkpoint.")
     feature_models = feature_manifest["feature_models"]
-    for name in [
-        feature_models["hubert"],
-        feature_models["rmvpe_mel"],
-        feature_models["rmvpe_network"],
-        feature_models["spectrogram"],
-    ]:
-        shutil.copy2(args.feature_bundle / name, args.output / name)
+    required_feature_keys = ["hubert", "rmvpe_mel", "rmvpe_network", "spectrogram"]
+    if not isinstance(feature_models, dict) or any(
+        not isinstance(feature_models.get(key), str) for key in required_feature_keys
+    ):
+        raise ValueError("Feature bundle manifest is missing required model filenames.")
+    for key in required_feature_keys:
+        source = require_flat_file(args.feature_bundle, feature_models[key], key)
+        shutil.copy2(source, args.output / source.name)
     for name in ["hubert_v2.json", "rmvpe.json", "rvc_spectrogram.json"]:
         source = args.feature_bundle / name
         if source.exists():
+            if not source.is_file():
+                raise ValueError(f"Feature metadata is not a regular file: {source}")
             shutil.copy2(source, args.output / name)
 
     model_path = args.output / "rvc_v2_inference.onnx"
