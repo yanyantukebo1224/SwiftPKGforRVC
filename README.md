@@ -17,6 +17,8 @@ Repository: https://github.com/yanyantukebo1224/SwiftPKGforRVC
 - Swift ONNX Runtime inference adapters for HuBERT, RMVPE, spectrogram, and the RVC v2 generator.
 - RVC's 768-D HuBERT alignment with upstream nearest-neighbor 2x frame repeat, F0 semitone shift, and 1...255 coarse-F0 mel encoding.
 - RVCV2ModelBundle validation and a factory for a complete conversion pipeline.
+- AVFoundation audio-file import to mono Float32 and 32-bit PCM WAV export.
+- A Swift Playgrounds iPad demo for model-folder import, audio selection, offline conversion, playback, and sharing.
 - Import preflight API distinguishing ready RVCKit bundles, standard .pth checkpoints requiring conversion, standalone ONNX files, and legacy FAISS .index files.
 - Existing standard RVC v2 F0 .pth checkpoint conversion utility.
 - Full-training runner delegating preprocessing, RMVPE, HuBERT, generator/discriminator GAN training, and index construction to the official RVC implementation.
@@ -45,6 +47,10 @@ The source package deliberately does not bundle a guessed or placeholder ONNX Ru
 4. Refresh Swift Playgrounds' package dependencies.
 
 That workflow builds ONNX Runtime 1.24.2 for iOS arm64 with training APIs and CoreML enabled, publishes the C and Objective-C XCFramework archives to an immutable GitHub Release, computes checksums, and updates `Package.swift` to use those exact archives. Until it succeeds and its manifest commit appears, the Swift package can be added but its ONNX-backed inference/training runtime is not activated.
+
+## iPad quick start app
+
+A ready-to-copy Swift Playgrounds demo is included at [Examples/SwiftPlaygrounds/ContentView.swift](Examples/SwiftPlaygrounds/ContentView.swift). It imports an extracted model bundle and an audio file, converts offline, and lets you play or share the WAV result. Follow [Docs/IPAD_QUICK_START.md](Docs/IPAD_QUICK_START.md) for setup and the first-device test.
 
 ## Add RVCKit to Swift Playgrounds
 
@@ -87,7 +93,7 @@ HuBERT input is 16 kHz mono. Its 768-dimensional output is aligned to RVC's 100 
 - Direct .pth-to-ONNX conversion on iPad is not implemented.
 - Full RVC GAN training is delegated to upstream RVC on a suitable Mac/PC environment; it is not performed on iPad.
 - The iPad's separate low-memory adaptation mode is not full GAN training.
-- Real-time microphone-to-speaker streaming and output scheduling are not implemented yet.
+- Real-time microphone-to-speaker streaming and output scheduling are not implemented yet. The current iPad demo is whole-file offline conversion.
 - The standard portable .pth export path for the low-memory adapted speaker vector is not implemented.
 
 ## Development
