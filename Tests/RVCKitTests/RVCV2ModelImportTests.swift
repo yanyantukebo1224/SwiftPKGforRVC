@@ -29,7 +29,7 @@ final class RVCV2ModelImportTests: XCTestCase {
     func testBundlePathSafetyRejectsTraversalAndSeparators() {
         XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("../outside.onnx"))
         XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("nested/model.onnx"))
-        XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("nested\\\\model.onnx"))
+        XCTAssertFalse(RVCV2BundlePathSafety.isSafeFilename("nested\\model.onnx"))
         XCTAssertTrue(RVCV2BundlePathSafety.isSafeFilename("rvc_v2_inference.onnx"))
     }
 
