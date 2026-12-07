@@ -948,6 +948,10 @@ public struct RVCV2ConversionPipeline: Sendable {
         )
     }
 }
+public enum RVCV2InferenceRuntimeAvailability {
+    public static let isAvailable = true
+}
+
 #else
 /// Build without the ONNX Runtime Objective-C binary and the runtime-backed APIs are unavailable.
 public enum RVCV2InferenceRuntimeAvailability {
