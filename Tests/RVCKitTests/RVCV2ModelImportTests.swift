@@ -88,13 +88,59 @@ final class RVCV2ModelImportTests: XCTestCase {
             "speaker_embedding_initial.f32"
         ]
         for name in files {
-            try Data([0]).write(to: root.appendingPathComponent(name))
+            let bytes = name == "speaker_embedding_initial.f32"
+                ? Data(repeating: 0, count: 256 * MemoryLayout<Float>.stride)
+                : Data([0])
+            try bytes.write(to: root.appendingPathComponent(name))
         }
 
         let result = RVCV2ModelImportAssessment.inspect(root)
         XCTAssertEqual(result.kind, .ready)
         XCTAssertTrue(result.canLoadForInference)
         XCTAssertTrue(result.missingFiles.isEmpty)
+    }
+
+    func testRejectsEmptyModelFilesBeforeMarkingBundleReady() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeBundleManifest(to: root)
+        let files = [
+            "rvc_v2_inference.onnx", "hubert_v2_int8.onnx",
+            "rmvpe_mel.onnx", "rmvpe_e2e.onnx", "rvc_spectrogram.onnx"
+        ]
+        for name in files {
+            try Data([0]).write(to: root.appendingPathComponent(name))
+        }
+        try Data(repeating: 0, count: 256 * MemoryLayout<Float>.stride)
+            .write(to: root.appendingPathComponent("speaker_embedding_initial.f32"))
+        try Data().write(to: root.appendingPathComponent("hubert_v2_int8.onnx"))
+
+        let result = RVCV2ModelImportAssessment.inspect(root)
+        XCTAssertEqual(result.kind, .incompleteBundle)
+        XCTAssertTrue(result.missingFiles.contains("hubert_v2_int8.onnx"))
+    }
+
+    func testRejectsIncorrectSpeakerEmbeddingByteLength() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeBundleManifest(to: root)
+        let files = [
+            "rvc_v2_inference.onnx", "hubert_v2_int8.onnx",
+            "rmvpe_mel.onnx", "rmvpe_e2e.onnx", "rvc_spectrogram.onnx"
+        ]
+        for name in files {
+            try Data([0]).write(to: root.appendingPathComponent(name))
+        }
+        try Data(repeating: 0, count: 12)
+            .write(to: root.appendingPathComponent("speaker_embedding_initial.f32"))
+
+        let result = RVCV2ModelImportAssessment.inspect(root)
+        XCTAssertEqual(result.kind, .incompleteBundle)
+        XCTAssertTrue(result.missingFiles.contains("speaker_embedding_initial.f32"))
     }
 
     func testRejectsInvalidAudioMetadataBeforeMarkingBundleReady() throws {
