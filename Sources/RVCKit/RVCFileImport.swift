@@ -44,7 +44,7 @@ public enum RVCFileImport {
         var coordinationError: NSError?
         coordinator.coordinate(readingItemAt: source, options: [], error: &coordinationError) { readableURL in
             do {
-                try fileManager.copyItem(at: readableURL, to: staging)
+                try FileManager.default.copyItem(at: readableURL, to: staging)
             } catch {
                 coordinationFailure.set(error)
             }
