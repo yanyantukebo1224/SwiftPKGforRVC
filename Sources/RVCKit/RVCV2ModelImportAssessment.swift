@@ -60,6 +60,24 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
                 )
             }
 
+            let sampleRate = (manifest["sample_rate"] as? NSNumber)?.intValue ?? 0
+            let hopLength = (manifest["hop_length"] as? NSNumber)?.intValue ?? 0
+            let featureDimension = (manifest["feature_dimension"] as? NSNumber)?.intValue ?? 0
+            let speakerDimension = (manifest["speaker_embedding_dimension"] as? NSNumber)?.intValue ?? 0
+            let latentChannels = (manifest["latent_channels"] as? NSNumber)?.intValue ?? 0
+            let spectrogramChannels = (manifest["spectrogram_channels"] as? NSNumber)?.intValue ?? 0
+            let segmentSamples = (manifest["segment_samples"] as? NSNumber)?.intValue ?? 0
+            guard sampleRate > 0, hopLength > 0, featureDimension == 768,
+                  speakerDimension > 0, latentChannels > 0, spectrogramChannels > 0,
+                  segmentSamples > 0, segmentSamples.isMultiple(of: hopLength) else {
+                return .init(
+                    sourceURL: url,
+                    kind: .incompleteBundle,
+                    missingFiles: ["valid bundle metadata"],
+                    message: "The bundle manifest is missing required dimensions or contains invalid audio metadata."
+                )
+            }
+
             guard let inference = manifest["inference_model"] as? String,
                   let embedding = manifest["speaker_embedding_initial"] as? String,
                   let features = manifest["feature_models"] as? [String: String],
