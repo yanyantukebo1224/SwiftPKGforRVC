@@ -218,7 +218,7 @@ struct ContentView: View {
                 values: Array(targetFeatures.values.prefix(valueCount))
             )
             let pair = try RVCSpeakerFeatureTrainingPair(source: source, target: target)
-            var trainer = try RVCSpeakerFeatureAdapterTrainer()
+            var trainer = try RVCMLXSpeakerFeatureAdapterTrainer()
             let report = try trainer.train(pairs: [pair], epochs: 30, learningRate: 0.001)
             try trainer.saveCheckpoint(to: modelURL.appendingPathComponent("speaker_feature_adapter.json"))
             status = "話者適応の学習完了。\(report.completedSteps) step / loss \(String(format: "%.5f", report.finalLoss))。次の変換から適用されます。"
