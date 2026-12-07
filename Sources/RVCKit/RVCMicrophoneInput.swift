@@ -23,7 +23,14 @@ public final class RVCMicrophoneInput: @unchecked Sendable {
             guard let channelData = buffer.floatChannelData else { return }
             let count = Int(buffer.frameLength)
             guard count > 0 else { return }
-            let mono = Array(UnsafeBufferPointer(start: channelData[0], count: count))
+            let channelCount = Int(buffer.format.channelCount)
+            var mono = Array(repeating: Float.zero, count: count)
+            for channel in 0..<channelCount {
+                let source = channelData[channel]
+                for frame in 0..<count {
+                    mono[frame] += source[frame] / Float(channelCount)
+                }
+            }
             onSamples(mono, sampleRate)
         }
         do {

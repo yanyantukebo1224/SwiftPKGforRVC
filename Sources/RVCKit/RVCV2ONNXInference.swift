@@ -864,7 +864,8 @@ public struct RVCV2ModelBundle: Sendable {
 
     public func makeConversionPipeline(
         useCoreMLGenerator: Bool = true,
-        indexRate: Float = 0.75
+        indexRate: Float = 0.75,
+        speakerFeatureAdapter: RVCSpeakerFeatureAdapter? = nil
     ) throws -> RVCV2ConversionPipeline {
         let content = try RVCV2HubertONNXEncoder(modelURL: hubertModelURL, useCoreML: false)
         let pitch = try RVCV2RMVPEONNXPitchEstimator(
@@ -881,13 +882,23 @@ public struct RVCV2ModelBundle: Sendable {
             useCoreML: useCoreMLGenerator
         )
         let retrievalIndex = try retrievalIndexURL.map { try RVCV2RetrievalIndex(url: $0) }
+        let adapterURL = directory.appendingPathComponent("speaker_feature_adapter.json")
+        let resolvedAdapter: RVCSpeakerFeatureAdapter?
+        if let speakerFeatureAdapter {
+            resolvedAdapter = speakerFeatureAdapter
+        } else if FileManager.default.fileExists(atPath: adapterURL.path) {
+            resolvedAdapter = try RVCSpeakerFeatureAdapter.load(from: adapterURL)
+        } else {
+            resolvedAdapter = nil
+        }
         return RVCV2ConversionPipeline(
             contentEncoder: content,
             pitchTrackEstimator: pitch,
             generator: generator,
             speakerEmbedding: try loadSpeakerEmbedding(),
             retrievalIndex: retrievalIndex,
-            indexRate: retrievalIndex == nil ? 0 : indexRate
+            indexRate: retrievalIndex == nil ? 0 : indexRate,
+            speakerFeatureAdapter: resolvedAdapter
         )
     }
 
@@ -924,6 +935,7 @@ public struct RVCV2ConversionPipeline: Sendable {
     public let speakerEmbedding: [Float]
     public let retrievalIndex: RVCV2RetrievalIndex?
     public let indexRate: Float
+    public let speakerFeatureAdapter: RVCSpeakerFeatureAdapter?
 
     public init(
         contentEncoder: any RVCContentEncoding,
@@ -931,7 +943,8 @@ public struct RVCV2ConversionPipeline: Sendable {
         generator: RVCV2ONNXInferenceSession,
         speakerEmbedding: [Float],
         retrievalIndex: RVCV2RetrievalIndex? = nil,
-        indexRate: Float = 0
+        indexRate: Float = 0,
+        speakerFeatureAdapter: RVCSpeakerFeatureAdapter? = nil
     ) {
         self.contentEncoder = contentEncoder
         self.pitchTrackEstimator = RVCV2YINPitchTrackEstimator(estimator: pitchEstimator)
@@ -939,6 +952,7 @@ public struct RVCV2ConversionPipeline: Sendable {
         self.speakerEmbedding = speakerEmbedding
         self.retrievalIndex = retrievalIndex
         self.indexRate = indexRate
+        self.speakerFeatureAdapter = speakerFeatureAdapter
     }
 
     public init(
@@ -947,7 +961,8 @@ public struct RVCV2ConversionPipeline: Sendable {
         generator: RVCV2ONNXInferenceSession,
         speakerEmbedding: [Float],
         retrievalIndex: RVCV2RetrievalIndex? = nil,
-        indexRate: Float = 0
+        indexRate: Float = 0,
+        speakerFeatureAdapter: RVCSpeakerFeatureAdapter? = nil
     ) {
         self.contentEncoder = contentEncoder
         self.pitchTrackEstimator = pitchTrackEstimator
@@ -955,6 +970,18 @@ public struct RVCV2ConversionPipeline: Sendable {
         self.speakerEmbedding = speakerEmbedding
         self.retrievalIndex = retrievalIndex
         self.indexRate = indexRate
+        self.speakerFeatureAdapter = speakerFeatureAdapter
+    }
+
+    /// Creates a realtime adapter around this pipeline. Input is normalized to 16 kHz;
+    /// each realtime window is converted independently with overlap handled by RVCRealtimeSession.
+    public func makeRealtimeBackend(semitoneShift: Int = 0) throws -> RVCRealtimeConverterAdapter {
+        try RVCRealtimeConverterAdapter(
+            inputSampleRate: 16_000,
+            outputSampleRate: generator.sampleRate
+        ) { audio in
+            try await self.convert(audio, semitoneShift: semitoneShift)
+        }
     }
 
     public func convert(
@@ -977,11 +1004,17 @@ public struct RVCV2ConversionPipeline: Sendable {
             to: content.shape[1]
         )
         let pitch = try RVCV2PitchTrack(frequencies: frequencies, semitoneShift: semitoneShift)
+        let adaptedContent: RVCTensor
+        if let speakerFeatureAdapter {
+            adaptedContent = try speakerFeatureAdapter.apply(to: content)
+        } else {
+            adaptedContent = content
+        }
         let alignedContent: RVCTensor
         if let retrievalIndex, indexRate > 0 {
-            alignedContent = try retrievalIndex.blend(content, indexRate: indexRate)
+            alignedContent = try retrievalIndex.blend(adaptedContent, indexRate: indexRate)
         } else {
-            alignedContent = content
+            alignedContent = adaptedContent
         }
         return try await generator.convert(
             content: alignedContent,
