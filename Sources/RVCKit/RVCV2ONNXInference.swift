@@ -975,12 +975,12 @@ public struct RVCV2ConversionPipeline: Sendable {
 
     /// Creates a realtime adapter around this pipeline. Input is normalized to 16 kHz;
     /// each realtime window is converted independently with overlap handled by RVCRealtimeSession.
-    public func makeRealtimeBackend() throws -> RVCRealtimeConverterAdapter {
+    public func makeRealtimeBackend(semitoneShift: Int = 0) throws -> RVCRealtimeConverterAdapter {
         try RVCRealtimeConverterAdapter(
             inputSampleRate: 16_000,
             outputSampleRate: generator.sampleRate
         ) { audio in
-            try await self.convert(audio)
+            try await self.convert(audio, semitoneShift: semitoneShift)
         }
     }
 
