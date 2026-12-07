@@ -26,9 +26,9 @@ public struct RVCV2TrainingBatch: Sendable {
               phone.count == frames * featureDimension, pitch.count == frames,
               pitchF.count == frames, spectrogram.count == frames * spectrogramChannels,
               waveform.count == segmentSamples, latentNoise.count == frames * latentChannels,
-              phone.allSatisfy(\\.isFinite), pitchF.allSatisfy(\\.isFinite),
-              spectrogram.allSatisfy(\\.isFinite), waveform.allSatisfy(\\.isFinite),
-              latentNoise.allSatisfy(\\.isFinite) else {
+              phone.allSatisfy(\.isFinite), pitchF.allSatisfy(\.isFinite),
+              spectrogram.allSatisfy(\.isFinite), waveform.allSatisfy(\.isFinite),
+              latentNoise.allSatisfy(\.isFinite) else {
             throw RVCError.invalidConfiguration("RVC v2 training window has invalid dimensions or non-finite values.")
         }
         self.phone = phone
@@ -137,7 +137,7 @@ public actor RVCV2OnDeviceTrainer {
         let names = try session.getTrainInputNames()
         let inputs = try names.map { name -> ORTValue in
             guard let value = values[name] else {
-                throw RVCError.unsupportedModel("Training graph requested an unknown input: \\(name)")
+                throw RVCError.unsupportedModel("Training graph requested an unknown input: \(name)")
             }
             return value
         }
