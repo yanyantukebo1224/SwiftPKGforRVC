@@ -781,7 +781,7 @@ public struct RVCV2ModelBundle: Sendable {
             manifest.featureModels.rmvpeNetwork,
             manifest.featureModels.spectrogram
         ]
-        guard modelFilenames.allSatisfy(Self.isSafeBundleFilename) else {
+        guard modelFilenames.allSatisfy(RVCV2BundlePathSafety.isSafeFilename) else {
             throw RVCError.unsupportedModel("RVC v2 bundle contains an invalid model filename.")
         }
 
@@ -815,15 +815,6 @@ public struct RVCV2ModelBundle: Sendable {
         self.speakerEmbeddingURL = embedding
         let indexURL = directory.appendingPathComponent("retrieval_index.rvcidx")
         self.retrievalIndexURL = FileManager.default.fileExists(atPath: indexURL.path) ? indexURL : nil
-    }
-
-    private static func isSafeBundleFilename(_ name: String) -> Bool {
-        !name.isEmpty &&
-        name != "." &&
-        name != ".." &&
-        !name.contains("/") &&
-        !name.contains("\\") &&
-        URL(fileURLWithPath: name).lastPathComponent == name
     }
 
     public func loadSpeakerEmbedding() throws -> [Float] {
