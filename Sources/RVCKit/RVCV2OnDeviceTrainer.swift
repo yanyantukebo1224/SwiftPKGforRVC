@@ -154,9 +154,9 @@ public actor RVCV2OnDeviceTrainer {
         guard loss.isFinite else {
             throw RVCError.unsupportedModel("Training loss became non-finite.")
         }
+        if schedulerEnabled { try session.schedulerStep() }
         try session.optimizerStep()
         try session.lazyResetGrad()
-        if schedulerEnabled { try session.schedulerStep() }
         completedSteps += 1
         return loss
     }
