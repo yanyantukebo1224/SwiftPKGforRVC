@@ -18,7 +18,9 @@ struct ContentView: View {
     @State private var isImportingAudio = false
     @State private var isConverting = false
     @State private var semitoneShift = 0
-    @State private var status = "モデルフォルダと音声ファイルを選択してください。"
+    @State private var status = RVCV2InferenceRuntimeAvailability.isAvailable
+        ? "モデルフォルダと音声ファイルを選択してください。"
+        : "ONNX Runtime未リンク。モデルの選択・確認はできますが、変換はまだ実行できません。"
     @State private var player: AVAudioPlayer?
 
     var body: some View {
@@ -52,7 +54,7 @@ struct ContentView: View {
                             Text("変換する")
                         }
                     }
-                    .disabled(modelURL == nil || inputURL == nil || isConverting)
+                    .disabled(!RVCV2InferenceRuntimeAvailability.isAvailable || modelURL == nil || inputURL == nil || isConverting)
 
                     if let outputURL {
                         ShareLink(item: outputURL) {
@@ -103,7 +105,9 @@ struct ContentView: View {
                 return
             }
             modelURL = destination
-            status = "モデルを読み込みました。変換できます。"
+            status = RVCV2InferenceRuntimeAvailability.isAvailable
+                ? "モデルを読み込みました。変換できます。"
+                : "モデル構成を確認しました。Runtime未リンクのため、変換はまだ実行できません。"
         } catch {
             status = "モデル読み込みエラー: \(error.localizedDescription)"
         }
@@ -130,7 +134,11 @@ struct ContentView: View {
 
     @MainActor
     private func convert() async {
-        guard let modelURL, let inputURL else { return }
+        guard RVCV2InferenceRuntimeAvailability.isAvailable,
+              let modelURL, let inputURL else {
+            status = "ONNX Runtimeが未リンクです。Runtimeを含むビルドが必要です。"
+            return
+        }
         isConverting = true
         status = "モデルを準備しています…"
         defer { isConverting = false }
