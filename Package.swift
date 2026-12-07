@@ -5,7 +5,7 @@ let package = Package(
     name: "SwiftPKGforRVC",
     platforms: [
         .iOS(.v17),
-        .macOS(.v11)
+        .macOS(.v14)
     ],
     products: [
         .library(
