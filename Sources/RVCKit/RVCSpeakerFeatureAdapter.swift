@@ -16,6 +16,15 @@ public struct RVCSpeakerFeatureAdapter: Codable, Sendable, Equatable {
         self.bias = Array(repeating: 0, count: featureDimension)
     }
 
+    public init(scale: [Float], bias: [Float]) throws {
+        guard !scale.isEmpty, scale.count == bias.count,
+              scale.allSatisfy(\.isFinite), bias.allSatisfy(\.isFinite) else {
+            throw RVCError.invalidConfiguration("Speaker adapter scale and bias must be finite, non-empty, and equally sized.")
+        }
+        self.scale = scale
+        self.bias = bias
+    }
+
     /// Applies the learned affine transform to the last tensor dimension.
     public func apply(to input: RVCTensor) throws -> RVCTensor {
         guard input.shape.last == featureDimension else {
