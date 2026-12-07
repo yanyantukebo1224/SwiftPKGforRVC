@@ -1,5 +1,17 @@
 import Foundation
 
+/// Shared path validation for both preflight and the runtime-backed bundle loader.
+enum RVCV2BundlePathSafety {
+    static func isSafeFilename(_ name: String) -> Bool {
+        !name.isEmpty &&
+        name != "." &&
+        name != ".." &&
+        !name.contains("/") &&
+        !name.contains("\\") &&
+        URL(fileURLWithPath: name).lastPathComponent == name
+    }
+}
+
 /// A preflight result for files dropped into an RVCKit's model-import screen.
 /// A standard .pth checkpoint is an export input, not an executable ONNX bundle.
 public struct RVCV2ModelImportAssessment: Sendable, Equatable {
@@ -96,10 +108,8 @@ public struct RVCV2ModelImportAssessment: Sendable, Equatable {
                 features["rmvpe_network"]!,
                 features["spectrogram"]!
             ]
-            let unsafePaths = required.filter { name in
-                name.isEmpty || name == "." || name == ".." ||
-                name.contains("/") || name.contains("\\") ||
-                URL(fileURLWithPath: name).lastPathComponent != name
+            let unsafePaths = required.filter {
+                !RVCV2BundlePathSafety.isSafeFilename($0)
             }
             guard unsafePaths.isEmpty else {
                 return .init(
