@@ -123,7 +123,8 @@ public actor RVCRealtimeSession {
         overlapDuration: TimeInterval = 0.2,
         onError: (@Sendable (String) -> Void)? = nil
     ) throws {
-        guard chunkDuration.isFinite, overlapDuration.isFinite,
+        guard backend.inputSampleRate > 0, backend.outputSampleRate > 0,
+              chunkDuration.isFinite, overlapDuration.isFinite,
               chunkDuration >= 0.25, overlapDuration >= 0.05,
               overlapDuration < chunkDuration else {
             throw RVCError.invalidConfiguration("Realtime chunk/overlap durations are invalid.")
