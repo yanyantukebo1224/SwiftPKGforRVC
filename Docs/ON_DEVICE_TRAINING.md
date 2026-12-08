@@ -20,9 +20,11 @@ ONNX Runtime inference and ONNX Runtime Training are different runtimes. An infe
 - Invalidate cache whenever any of those values change.
 
 ### Stage C — practical first training target
-- RVCKit now includes an experimental per-channel affine speaker-feature adapter with a pure Swift SGD step and JSON checkpoint save/load.
-- Train the adapter on aligned source/target feature tensors; this provides a small, testable on-device learning primitive.
-- Next, connect dataset feature extraction to this adapter and evaluate speaker similarity on held-out clips.
+- RVCKit includes a per-channel affine speaker-feature adapter with a pure Swift SGD step and JSON checkpoint save/load.
+- `RVCSpeakerFeatureAdapterTrainer` now trains the adapter over aligned 768-D HuBERT feature pairs and reports initial/final loss.
+- The iPad demo can extract features from source and target recordings, train the adapter, and save `speaker_feature_adapter.json` into the imported model folder.
+- The conversion pipeline automatically loads that checkpoint and applies the adapter before retrieval blending.
+- Use the same spoken content in both recordings; this lightweight adapter is a limited feature transform, not a 256-D RVC speaker embedding update or full GAN training.
 - After that, attempt a limited subset of generator parameters.
 - Freeze the large content encoder and most of the generator.
 - Use small batches, gradient accumulation, periodic checkpoints, and cancellation.
@@ -30,7 +32,10 @@ ONNX Runtime inference and ONNX Runtime Training are different runtimes. An infe
 
 This is a real on-device optimization task, but it is not equivalent to training a complete RVC GAN from scratch.
 
-### Stage D — expanded RVC training
+### Stage D — MLX migration and expanded RVC training
+The lightweight feature-adaptation trainer now uses MLX autograd and the official mlx-swift package. Full MLX-native RVC generator/discriminator training is still not connected. The next MLX step is to implement the complete RVC model and a compatible differentiable training path, then validate it on a physical iPad.
+
+
 A full RVC training path additionally needs compatible forward and backward training graphs, optimizer state, discriminator and feature losses, and checkpoint conversion. Generator, posterior encoder, flow, and discriminator must have matching tensor contracts. This is a later milestone after a small training run can be saved and resumed reliably.
 
 ## Runtime strategy
