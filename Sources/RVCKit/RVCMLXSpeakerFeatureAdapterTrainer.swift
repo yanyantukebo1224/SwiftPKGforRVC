@@ -31,15 +31,15 @@ public struct RVCMLXSpeakerFeatureAdapterTrainer: Sendable {
         guard source.shape == target.shape,
               source.shape.last == featureDimension,
               learningRate.isFinite, learningRate > 0,
-              source.values.allSatisfy(\.isFinite),
+              source.values.allSatisfy { $0.isFinite },
               target.values.allSatisfy(\.isFinite) else {
             throw RVCError.invalidConfiguration("MLX feature-adaptation batch dimensions or values are invalid.")
         }
 
         let dimension = featureDimension
-        let sourceArray = MLXArray(converting: source.values, source.shape)
-        let targetArray = MLXArray(converting: target.values, target.shape)
-        let parameters = MLXArray(converting: scale + bias, [dimension * 2])
+        let sourceArray = MLXArray(converting: source.values.map(Double.init), source.shape)
+        let targetArray = MLXArray(converting: target.values.map(Double.init), target.shape)
+        let parameters = MLXArray(converting: (scale + bias).map(Double.init), [dimension * 2])
 
         let lossFunction: (MLXArray) -> MLXArray = { parameters in
             let currentScale = parameters[0..<dimension]
